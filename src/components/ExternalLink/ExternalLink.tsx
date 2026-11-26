@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { cx } from '@jod/design-system';
 import { JodOpenInNew } from '@jod/design-system/icons';
 
 interface ExternalLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElement> {
@@ -13,7 +14,7 @@ export const ExternalLink = ({ href, children, className = '', ...rest }: Extern
   return (
     <a
       href={href}
-      className={`inline-flex text-accent ${className}`}
+      className={cx('inline-flex text-accent underline', className)}
       target="_blank"
       rel="noopener noreferrer"
       {...rest}
