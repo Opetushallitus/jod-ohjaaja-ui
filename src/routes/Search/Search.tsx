@@ -15,36 +15,35 @@ import { getSearchUrl } from '@/utils/navigation';
 import { LoaderData } from './loader';
 import TagFilterList from './TagFilterList';
 
-const Search = () => {
+const SearchPage = ({ data, search, tagIds, showMinLengthError, hasSearched }: LoaderData) => {
   const { lg } = useMediaQueries();
-  const { data, search, tagIds } = useLoaderData<LoaderData>();
   const { tags, loading: tagsLoading } = useTags();
   const {
     t,
     i18n: { language },
   } = useTranslation();
   const navigate = useNavigate();
-  const [searchState, setSearchState] = React.useState({ search, value: search });
-  const searchValue = searchState.search === search ? searchState.value : search;
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [searchValue, setSearchValue] = React.useState(search);
+  const [hasSubmitError, setHasSubmitError] = React.useState(showMinLengthError);
 
   const handleLoadPage = (pageNumber: number) => {
     void navigate(getSearchUrl(t, language, tagIds, search, pageNumber));
   };
 
   const handleSearch = (value: string) => {
-    if (value.trim().length < 3) {
-      setSubmitError(t('search.min-length', { count: 3 }));
+    const trimmedValue = value.trim();
+    if (trimmedValue.length < 3) {
+      setHasSubmitError(true);
       return;
     }
-    setSubmitError(null);
-    globalThis._paq?.push(['trackEvent', 'ohjaaja.Haku', 'Hakusana', value]);
-    void navigate(getSearchUrl(t, language, tagIds, value));
+    setHasSubmitError(false);
+    globalThis._paq?.push(['trackEvent', 'ohjaaja.Haku', 'Hakusana', trimmedValue]);
+    void navigate(getSearchUrl(t, language, tagIds, trimmedValue));
   };
 
   const handleInputChange = (value: string) => {
-    setSearchState({ search, value });
-    setSubmitError(null);
+    setSearchValue(value);
+    setHasSubmitError(false);
   };
 
   const handleTagSelectionChange = (tag: Category) => {
@@ -95,12 +94,13 @@ const Search = () => {
           placeholder={t('search.placeholder')}
           searchLabel={t('search.button')}
           clearLabel={t('search.clear')}
-          errorMessage={submitError ?? undefined}
+          errorMessage={hasSubmitError ? t('search.min-length', { count: 3, minLength: 3 }) : undefined}
           serviceVariant="ohjaaja"
           testId="search"
         />
 
         <SearchResults
+          hasSearched={hasSearched}
           contents={contents}
           totalCount={totalCount}
           currentPage={currentPage}
@@ -132,6 +132,12 @@ const Search = () => {
       </div>
     </MainLayout>
   );
+};
+
+const Search = () => {
+  const loaderData = useLoaderData<LoaderData>();
+  // Reinitialize input validation when a different search is opened, including browser back/forward.
+  return <SearchPage key={`${loaderData.showMinLengthError}:${loaderData.search}`} {...loaderData} />;
 };
 
 export default Search;
