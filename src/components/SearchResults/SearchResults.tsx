@@ -17,6 +17,7 @@ interface SearchResultsProps {
   currentPage: number;
   loadPage: (page: number) => void;
   filterMenu?: React.ReactNode;
+  hasSearched?: boolean;
 }
 
 export const SearchResults = ({
@@ -26,6 +27,7 @@ export const SearchResults = ({
   currentPage,
   loadPage,
   filterMenu,
+  hasSearched = true,
 }: SearchResultsProps) => {
   const {
     t,
@@ -41,13 +43,14 @@ export const SearchResults = ({
   return (
     <div data-testid="search-results">
       <div className="mb-7 flex flex-row items-center justify-between" data-testid="search-results-header">
-        {totalCount === 0 ? (
-          <EmptyState text={t('search-results.article-count', { count: totalCount })} />
-        ) : (
-          <p className="font-arial text-body-sm text-primary-gray" data-testid="search-results-count">
-            {t('search-results.article-count', { count: totalCount })}
-          </p>
-        )}
+        {hasSearched &&
+          (totalCount === 0 ? (
+            <EmptyState text={t('search-results.article-count', { count: totalCount })} />
+          ) : (
+            <p className="font-arial text-body-sm text-primary-gray" data-testid="search-results-count">
+              {t('search-results.article-count', { count: totalCount })}
+            </p>
+          ))}
         {filterMenu}
       </div>
       <div className="flex flex-col flex-wrap gap-3 sm:gap-3" data-testid="search-results-list">

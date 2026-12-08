@@ -3,8 +3,6 @@ import { useMatches, useNavigate } from 'react-router';
 
 import { ServiceBarSearch } from '@jod/design-system';
 
-import { getSearchUrl } from '@/utils/navigation';
-
 interface HeaderSearchProps {
   searchInputVisible: boolean;
   setSearchInputVisible: (visible: boolean) => void;
@@ -24,7 +22,8 @@ export const HeaderSearch = ({ searchInputVisible, setSearchInputVisible }: Head
     if (hasValidSearch) {
       globalThis._paq?.push(['trackEvent', 'ohjaaja.Haku', 'Hakusana', trimmedValue]);
     }
-    void navigate(getSearchUrl(t, language, [], hasValidSearch ? trimmedValue : undefined));
+    const queryParams = new URLSearchParams({ q: trimmedValue });
+    void navigate(`/${language}/${t('slugs.search')}?${queryParams.toString()}`);
   };
 
   return (
