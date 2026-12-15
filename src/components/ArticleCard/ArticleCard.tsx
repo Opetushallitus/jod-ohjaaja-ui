@@ -11,7 +11,7 @@ import { useSuosikitStore } from '@/stores/useSuosikitStore';
 import { type StructuredContent } from '@/types/cms-content';
 import { findContentValueByName, getAdaptiveMediaSrc, getKeywords } from '@/utils/cms';
 import { getSearchUrl } from '@/utils/navigation';
-import { getArticlePath } from '@/utils/navigation-paths';
+import { getContentPath } from '@/utils/navigation-paths';
 
 import { createLoginDialogFooter } from '../createLoginDialogFooter';
 
@@ -45,7 +45,7 @@ export const ArticleCard = ({ article, variant, isLoggedIn }: ArticleCardProps) 
     imageContent?.title,
     variant === 'horizontal' ? 'card_horizontal' : 'card_vertical',
   );
-  const path = getArticlePath(article.id ?? 0, language as LangCode);
+  const path = getContentPath(article, language as LangCode);
   const keywords = getKeywords(article);
   const isFavorite = suosikit.some((suosikki) => suosikki.artikkeliErc === article.externalReferenceCode);
 

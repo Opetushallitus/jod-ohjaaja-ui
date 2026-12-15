@@ -61,7 +61,7 @@ export interface StructuredContent {
   actions?: Record<string, unknown>;
   availableLanguages?: string[];
   contentFields?: ContentField[];
-  contentStructureId: number;
+  contentStructureId?: number;
   creator?: Record<string, string | number>;
   customFields?: unknown[];
   dateCreated?: string;

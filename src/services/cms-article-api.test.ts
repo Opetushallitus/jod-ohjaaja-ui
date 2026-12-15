@@ -9,7 +9,7 @@ import {
   getNewestContent,
   searchContent,
 } from './cms-article-api';
-import { getNavigationTreeItems } from './navigation-loader';
+import { getContentStructureId, getNavigationTreeItems } from './navigation-loader';
 
 // Mock fetch globally
 const mockFetch = vi.fn();
@@ -17,10 +17,17 @@ globalThis.fetch = mockFetch;
 
 vi.mock('@/services/navigation-loader', () => ({
   getNavigationTreeItems: vi.fn(),
+  getContentStructureId: vi.fn(),
 }));
+
+const NEWS_STRUCTURE_ID = 31890;
+const NOT_NEWS = `contentStructureId ne ${NEWS_STRUCTURE_ID}`;
+
+const fetchedFilter = () => new URL(mockFetch.mock.calls[0][0], 'http://localhost').searchParams.get('filter');
 
 describe('CMS ARTICLE API', () => {
   beforeEach(() => {
+    vi.mocked(getContentStructureId).mockReset();
     mockFetch.mockClear();
     mockFetch.mockImplementation(() =>
       Promise.resolve({
@@ -176,5 +183,79 @@ describe('CMS ARTICLE API', () => {
 
     expect(mockFetch).not.toHaveBeenCalled();
     expect(result.items).toEqual([]);
+  });
+
+  describe('news exclusion', () => {
+    beforeEach(() => {
+      vi.mocked(getContentStructureId).mockImplementation((type) => (type === 'news' ? NEWS_STRUCTURE_ID : undefined));
+    });
+
+    it('should leave the news out of the newest content', async () => {
+      await getNewestContent();
+      expect(fetchedFilter()).toBe(NOT_NEWS);
+      expect(getContentStructureId).toHaveBeenCalledWith('news');
+    });
+
+    it('should leave the news out of the newest content with the ignored categories', async () => {
+      await getNewestContent([1, 2]);
+      expect(fetchedFilter()).toBe(`${NOT_NEWS} and taxonomyCategoryIds/any(t:t ne 1 and t ne 2)`);
+    });
+
+    it('should leave the news out of the category content', async () => {
+      await getCategoryContent(456, 'latest', [7]);
+      expect(fetchedFilter()).toBe(
+        `taxonomyCategoryIds/any(t:t eq 456) and ${NOT_NEWS} and taxonomyCategoryIds/any(t:t ne 7)`,
+      );
+    });
+
+    it('should leave the news out of the search results', async () => {
+      await searchContent('test', ['789', '790'], 1, 10);
+      expect(fetchedFilter()).toBe(`taxonomyCategoryIds/any(t:t eq 789 or t eq 790) and ${NOT_NEWS}`);
+    });
+
+    it('should leave the news out of the search results without tags', async () => {
+      await searchContent('test', [], 1, 10);
+      expect(fetchedFilter()).toBe(NOT_NEWS);
+    });
+
+    it('should not filter the articles by ERCs by structure, as they are found in the navigation', async () => {
+      (getNavigationTreeItems as Mock).mockReturnValue([
+        {
+          name: 'article-1',
+          title: 'Article 1',
+          description: '',
+          path: '',
+          lng: 'fi',
+          type: 'Article',
+          externalReferenceCode: '101',
+          articleId: 1001,
+          children: [],
+          hideFromHomePageNewestCarousel: false,
+          hideFromHomePageMostViewedCarousel: false,
+          hideFromMainCategoryPageNewestCarousel: false,
+          hideFromMainCategoryPageMostViewedCarousel: false,
+        },
+      ] satisfies NavigationTreeItem[]);
+      await getArticlesByErcs(['101'], [3]);
+      expect(fetchedFilter()).toBe(`id in ('1001') and taxonomyCategoryIds/any(t:t ne 3)`);
+    });
+
+    it('should keep the number of fetched items, as the news are left out by the CMS', async () => {
+      await getNewestContent();
+      const url = new URL(mockFetch.mock.calls[0][0], 'http://localhost');
+      expect(url.searchParams.get('pageSize')).toBe('12');
+    });
+
+    it('should not filter by structure when the CMS has no news structure', async () => {
+      vi.mocked(getContentStructureId).mockReturnValue(undefined);
+      await getNewestContent();
+      expect(fetchedFilter()).toBeNull();
+    });
+
+    it('should fetch the content structure ID for the article lists', async () => {
+      await getNewestContent();
+      const url = new URL(mockFetch.mock.calls[0][0], 'http://localhost');
+      expect(url.searchParams.get('fields')?.split(',')).toContain('contentStructureId');
+    });
   });
 });
