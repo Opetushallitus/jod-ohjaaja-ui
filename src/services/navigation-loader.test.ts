@@ -31,6 +31,7 @@ const menu: CMSNavigationMenu = {
   id: 1,
   siteId: 1,
   navigationItems: [item(1, 'CategoryMain', [item(2, 'NewsListing')]), item(3, 'NewsListing')],
+  contentStructures: { 'jod-ohjaaja-cms-article': 11, 'jod-ohjaaja-cms-news': 12 },
 };
 
 const loadTypes = async () => {
@@ -63,5 +64,37 @@ describe('loadNavigation', () => {
       ['CategoryMain', ['NewsListing']],
       ['NewsListing', []],
     ]);
+  });
+});
+
+describe('getContentStructureId', () => {
+  const load = async (navigationMenu: CMSNavigationMenu) => {
+    vi.resetModules();
+    getNavigations.mockResolvedValue(navigationMenu);
+    isFeatureEnabled.mockResolvedValue(false);
+    const loader = await import('./navigation-loader');
+    await loader.loadNavigation();
+    return loader;
+  };
+
+  it('returns the structure IDs of the content types by their external reference codes', async () => {
+    const { getContentStructureId } = await load(menu);
+
+    expect(getContentStructureId('article')).toBe(11);
+    expect(getContentStructureId('news')).toBe(12);
+    expect(getContentStructureId('studyProgram')).toBeUndefined();
+  });
+
+  it('returns undefined when the CMS does not tell the structures', async () => {
+    const { getContentStructureId } = await load({ ...menu, contentStructures: undefined! });
+
+    expect(getContentStructureId('news')).toBeUndefined();
+  });
+
+  it('throws before the navigation is loaded', async () => {
+    vi.resetModules();
+    const { getContentStructureId } = await import('./navigation-loader');
+
+    expect(() => getContentStructureId('news')).toThrow('Navigation has not been loaded yet');
   });
 });

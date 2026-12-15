@@ -8,7 +8,7 @@ import { type LangCode } from '@/i18n/config';
 import { type StructuredContent } from '@/types/cms-content';
 import { findContentValueByName, getKeywords } from '@/utils/cms';
 import { getSearchUrl } from '@/utils/navigation';
-import { getArticleCategoryTitlePathParts, getArticlePath } from '@/utils/navigation-paths';
+import { getArticleCategoryTitlePathParts, getContentPath } from '@/utils/navigation-paths';
 
 interface SearchResultsProps {
   contents: StructuredContent[];
@@ -57,7 +57,7 @@ export const SearchResults = ({
         {contents.map((content, index) => {
           const ingress = findContentValueByName(content, 'ingress')?.data;
           const id = `${content.id ?? ''}`;
-          const to = getArticlePath(content.id ?? 0, language as LangCode);
+          const to = getContentPath(content, language as LangCode);
           const path = getArticleCategoryTitlePathParts(content.id ?? 0, language as LangCode);
           const keywords = getKeywords(content);
           const isLastItem = index === contents.length - 1;

@@ -10,7 +10,7 @@ import { getArticlesByErcs } from '@/services/cms-article-api';
 import { StructuredContent } from '@/types/cms-content';
 import { getIngress, getKeywords, getTitle } from '@/utils/cms';
 import { getSearchUrl } from '@/utils/navigation';
-import { getArticleCategoryTitlePathParts, getArticlePath } from '@/utils/navigation-paths';
+import { getArticleCategoryTitlePathParts, getContentPath } from '@/utils/navigation-paths';
 
 export const RecentlyWatchedContent = () => {
   const {
@@ -35,7 +35,7 @@ export const RecentlyWatchedContent = () => {
       const ingress = getIngress(article);
       const id = `${article.id ?? ''}`;
       const title = getTitle(article);
-      const to = getArticlePath(article.id ?? 0, language as LangCode);
+      const to = getContentPath(article, language as LangCode);
       const keywords = getKeywords(article);
       const path = getArticleCategoryTitlePathParts(article.id ?? 0, language as LangCode);
       return (

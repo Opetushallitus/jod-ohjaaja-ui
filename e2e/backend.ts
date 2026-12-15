@@ -303,6 +303,7 @@ export class FakeBackend {
     const ids = [...filter.matchAll(/'(\d+)'/g)].map((m) => Number(m[1]));
     const included = numbersAfter(filter, 'eq');
     const excluded = numbersAfter(filter, 'ne');
+    const excludedStructureIds = new Set([...filter.matchAll(/contentStructureId ne (\d+)/g)].map((m) => Number(m[1])));
     const search = (params.get('search') ?? '').toLocaleLowerCase('fi');
 
     let items = this.articles.filter((article) => {
@@ -311,6 +312,7 @@ export class FakeBackend {
         (ids.length === 0 || ids.includes(article.id!)) &&
         (included.length === 0 || included.some((id) => categoryIds.includes(id))) &&
         !excluded.some((id) => categoryIds.includes(id)) &&
+        !excludedStructureIds.has(article.contentStructureId!) &&
         (search === '' || article.title.toLocaleLowerCase('fi').includes(search))
       );
     });

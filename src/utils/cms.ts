@@ -1,7 +1,8 @@
 import { components } from '@/api/schema';
 import { type LangCode } from '@/i18n/config';
+import { getContentStructureId } from '@/services/navigation-loader';
 import type { Category, ContentLink, StructuredContent } from '@/types/cms-content';
-import { type NavigationTreeItem } from '@/types/cms-navigation';
+import { type ContentType, type NavigationTreeItem } from '@/types/cms-navigation';
 import { type Sort } from '@/types/sort';
 
 import { getCategoryArticleIds } from './navigation';
@@ -24,6 +25,24 @@ const AdaptiveMediaSizes = {
  */
 export const findContentValueByName = (item: StructuredContent, name: ContentName) => {
   return item.contentFields?.find((field) => field.fieldReference === name)?.contentFieldValue;
+};
+
+/**
+ * Tells the type of the content by its structure. Content of an unknown structure is an article.
+ * @param content Structured content item, with its contentStructureId
+ * @returns {ContentType} The content type
+ */
+export const getContentType = (content: Pick<StructuredContent, 'contentStructureId'>): ContentType => {
+  const { contentStructureId } = content;
+  if (contentStructureId !== undefined) {
+    if (contentStructureId === getContentStructureId('news')) {
+      return 'news';
+    }
+    if (contentStructureId === getContentStructureId('studyProgram')) {
+      return 'studyProgram';
+    }
+  }
+  return 'article';
 };
 
 /**

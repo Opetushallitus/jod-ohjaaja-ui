@@ -1,4 +1,5 @@
 import { getNavigationTreeItems } from '@/services/navigation-loader';
+import { type StructuredContent } from '@/types/cms-content';
 import { NavigationItemType, NavigationTreeItem } from '@/types/cms-navigation';
 
 /*
@@ -16,6 +17,14 @@ export const getArticlePath = (articleId: number, lng: string): string => {
 
   return `/${lng}/${path}`;
 };
+
+/*
+ * Returns the path of the content in the given language: its path in the navigation, or the language path if it is
+ * not found. News have no route of their own yet; once they do, their path, by the localized title slug like in the
+ * CMS sitemap, belongs here as the fallback for the news that are not in the navigation.
+ */
+export const getContentPath = (content: Pick<StructuredContent, 'id'>, lng: string): string =>
+  getArticlePath(content.id ?? 0, lng);
 
 /*
  * Returns the path of the item with the given type and name in the given language.

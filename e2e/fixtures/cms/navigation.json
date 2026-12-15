@@ -1,6 +1,10 @@
 {
   "id": 42066,
   "siteId": 20117,
+  "contentStructures": {
+    "jod-ohjaaja-cms-article": 31886,
+    "jod-ohjaaja-cms-news": 31890
+  },
   "navigationItems": [
     {
       "id": 42072,

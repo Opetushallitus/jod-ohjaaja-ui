@@ -38,10 +38,20 @@ export interface CMSNavigationItem {
   parentNavigationId: number;
   children: CMSNavigationItem[];
 }
+/** External reference codes of the CMS content structures, by the content type they tell. */
+export const CONTENT_STRUCTURE_ERCS = {
+  article: 'jod-ohjaaja-cms-article',
+  news: 'jod-ohjaaja-cms-news',
+  studyProgram: 'ohjaaja-study-program',
+} as const;
+export type ContentType = keyof typeof CONTENT_STRUCTURE_ERCS;
+
 export interface CMSNavigationMenu {
   id: number;
   siteId: number;
   navigationItems: CMSNavigationItem[];
+  /** IDs of the content structures by their external reference codes, without the ones that do not exist */
+  contentStructures: Partial<Record<string, number>>;
 }
 
 export interface NavigationTreeItem {

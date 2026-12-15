@@ -7,6 +7,7 @@ import { NavigationItemType, NavigationTreeItem } from '@/types/cms-navigation';
 import {
   getArticleCategoryTitlePathParts,
   getArticlePath,
+  getContentPath,
   getItemPath,
   getMainCategory,
   getMainCategoryPath,
@@ -89,6 +90,17 @@ describe('Navigation Paths Utils', () => {
       (getNavigationTreeItems as Mock).mockReturnValue(mockTreeNavigationTreeItems);
       const articlePath = getArticlePath(3, 'fi');
       expect(articlePath).toBe('/fi/');
+    });
+  });
+  describe('getContentPath', () => {
+    it('should return the navigation path of the content', () => {
+      (getNavigationTreeItems as Mock).mockReturnValue(mockTreeNavigationTreeItems);
+      expect(getContentPath({ id: 2 }, 'en')).toBe('/en/en-category-1/en-article-2');
+    });
+
+    it('should return only the language for content that is not in the navigation', () => {
+      (getNavigationTreeItems as Mock).mockReturnValue(mockTreeNavigationTreeItems);
+      expect(getContentPath({ id: 5 }, 'fi')).toBe('/fi/');
     });
   });
   describe('getItemPath', () => {

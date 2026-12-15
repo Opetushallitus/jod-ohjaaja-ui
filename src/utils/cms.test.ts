@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { LangCode } from '@/i18n/config';
 import { Category, StructuredContent } from '@/types/cms-content';
+import { type ContentType } from '@/types/cms-navigation';
 
 import {
   getAcceptLanguageHeader,
   getContentSegments,
+  getContentType,
   getDocuments,
   getImage,
   getIngress,
@@ -13,6 +15,12 @@ import {
   getLinks,
   getTitle,
 } from './cms';
+
+const CONTENT_STRUCTURE_IDS: Partial<Record<ContentType, number>> = { article: 101, news: 102, studyProgram: 103 };
+
+vi.mock('@/services/navigation-loader', () => ({
+  getContentStructureId: (type: ContentType) => CONTENT_STRUCTURE_IDS[type],
+}));
 
 const createTestData = (title: string, keywords?: Category[]) => {
   const structuredContent: StructuredContent = {
@@ -145,6 +153,28 @@ const createTestData = (title: string, keywords?: Category[]) => {
 };
 
 describe('CMS utils', () => {
+  describe('getContentType', () => {
+    it.each([
+      ['article', 101, 'article'],
+      ['news', 102, 'news'],
+      ['study program', 103, 'studyProgram'],
+      ['unknown structure', 999, 'article'],
+      ['missing structure', undefined, 'article'],
+    ] as const)('should tell the type of %s content', (_, contentStructureId, expected) => {
+      expect(getContentType({ contentStructureId })).toBe(expected);
+    });
+
+    it('should not tell content without a structure as news when the CMS has no news structure', () => {
+      const newsStructureId = CONTENT_STRUCTURE_IDS.news;
+      delete CONTENT_STRUCTURE_IDS.news;
+      try {
+        expect(getContentType({})).toBe('article');
+      } finally {
+        CONTENT_STRUCTURE_IDS.news = newsStructureId;
+      }
+    });
+  });
+
   describe('getAcceptLanguageHeader', () => {
     it('should return the header object with the corrent language string for a valid LangCode', () => {
       const langs = ['fi', 'en', 'sv'] as LangCode[];
