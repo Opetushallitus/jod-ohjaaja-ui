@@ -84,6 +84,11 @@
   "navigation": {
     "menu-section-title": "Tietoja ja materiaaleja ohjaukseen"
   },
+  "news-listing": {
+    "count_zero": "Ei ilmoituksia",
+    "count_one": "1 ilmoitus",
+    "count_other": "{{count}} ilmoitusta"
+  },
   "pagination": {
     "next": "Siirry seuraavalle sivulle",
     "page": "Sivu {{page}}",

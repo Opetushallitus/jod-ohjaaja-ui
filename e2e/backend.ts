@@ -304,6 +304,7 @@ export class FakeBackend {
     const included = numbersAfter(filter, 'eq');
     const excluded = numbersAfter(filter, 'ne');
     const excludedStructureIds = new Set([...filter.matchAll(/contentStructureId ne (\d+)/g)].map((m) => Number(m[1])));
+    const includedStructureIds = [...filter.matchAll(/contentStructureId eq (\d+)/g)].map((m) => Number(m[1]));
     const search = (params.get('search') ?? '').toLocaleLowerCase('fi');
 
     let items = this.articles.filter((article) => {
@@ -313,12 +314,13 @@ export class FakeBackend {
         (included.length === 0 || included.some((id) => categoryIds.includes(id))) &&
         !excluded.some((id) => categoryIds.includes(id)) &&
         !excludedStructureIds.has(article.contentStructureId!) &&
+        (includedStructureIds.length === 0 || includedStructureIds.includes(article.contentStructureId!)) &&
         (search === '' || article.title.toLocaleLowerCase('fi').includes(search))
       );
     });
 
     const [field, direction] = (params.get('sort') ?? '').split(':');
-    if (field === 'title' || field === 'dateCreated') {
+    if (field === 'title' || field === 'dateCreated' || field === 'datePublished') {
       items = [...items].sort((a, b) => String(a[field]).localeCompare(String(b[field]), 'fi'));
       if (direction === 'desc') {
         items.reverse();

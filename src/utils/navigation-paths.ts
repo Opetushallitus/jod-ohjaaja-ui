@@ -41,20 +41,14 @@ export const getItemPath = (lng: string, type: NavigationItemType, name: string)
   );
 };
 
+/** The news listing is a top-level navigation item but not a main category, so it does not count in their order. */
+const isNewsListing = (item: NavigationTreeItem) => item.type === 'NewsListing';
+
 /*
- * Returns the path of the main category in the given language and order.
+ * Returns the path of the main category in the given language and order, not counting the news listing.
  * If the category is not found, the function should return an empty string.
  */
-export const getMainCategoryPath = (lng: string, order: number): string => {
-  const navigationItems = getNavigationTreeItems();
-  return (
-    navigationItems
-      .filter((item) => item.lng === lng)
-      .filter((_, index) => index === order)
-      .map((item) => item.path)
-      .find((path) => path !== null) ?? ''
-  );
-};
+export const getMainCategoryPath = (lng: string, order: number): string => getMainCategory(lng, order)?.path ?? '';
 
 /**
  * Get the main category of the navigation tree
@@ -64,7 +58,9 @@ export const getMainCategoryPath = (lng: string, order: number): string => {
  */
 export const getMainCategory = (lng: string, order: number): NavigationTreeItem | null => {
   const navigationItems = getNavigationTreeItems();
-  const item = navigationItems.filter((item) => item.lng === lng).find((_, index) => index === order);
+  const item = navigationItems
+    .filter((item) => item.lng === lng && !isNewsListing(item))
+    .find((_, index) => index === order);
   if (item) {
     return {
       ...item,

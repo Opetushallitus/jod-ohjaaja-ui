@@ -66,6 +66,7 @@ export interface StructuredContent {
   customFields?: unknown[];
   dateCreated?: string;
   dateModified?: string;
+  datePublished?: string;
   description?: string;
   externalReferenceCode?: string;
   friendlyUrlPath?: string;

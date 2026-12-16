@@ -131,6 +131,13 @@ describe('Navigation Paths Utils', () => {
   });
 
   describe('getMainCategory', () => {
+    it('does not count the news listing in the order of the main categories', () => {
+      const newsListing = createBaseNavigationTreeItem('News', 'News', 'fi-news', 'NewsListing', 0, 0, 'fi');
+      (getNavigationTreeItems as Mock).mockReturnValue([newsListing, ...mockTreeNavigationTreeItems]);
+      expect(getMainCategory('fi', 0)).toEqual(mockTreeNavigationTreeItems[0]);
+      expect(getMainCategoryPath('fi', 0)).toBe('fi-category-1');
+    });
+
     it('should return the main category', () => {
       (getNavigationTreeItems as Mock).mockReturnValue(mockTreeNavigationTreeItems);
       const mainCategory = getMainCategory('fi', 0);

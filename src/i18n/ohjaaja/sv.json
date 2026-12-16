@@ -84,6 +84,11 @@
   "navigation": {
     "menu-section-title": "Information och material för vägledning"
   },
+  "news-listing": {
+    "count_zero": "Inga meddelanden",
+    "count_one": "1 meddelande",
+    "count_other": "{{count}} meddelanden"
+  },
   "pagination": {
     "next": "Gå till följande sida",
     "page": "Sidan {{page}}",
