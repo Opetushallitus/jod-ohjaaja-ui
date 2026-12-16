@@ -7,6 +7,37 @@
   },
   "navigationItems": [
     {
+      "id": 42500,
+      "name": "Ajankohtaista",
+      "name_i18n": {
+        "fi-FI": "Ajankohtaista",
+        "en-US": "News",
+        "sv-SE": "Aktuellt"
+      },
+      "slug": "ajankohtaista",
+      "slug_i18n": {
+        "fi-FI": "ajankohtaista",
+        "en-US": "news",
+        "sv-SE": "aktuellt"
+      },
+      "description": "<p>Ajankohtaista Ohjaajan osiosta.</p>",
+      "description_i18n": {
+        "fi-FI": "<p>Ajankohtaista Ohjaajan osiosta.</p>",
+        "en-US": "<p>News from the guidance practitioner's section.</p>",
+        "sv-SE": "<p>Aktuellt från vägledarens avdelning.</p>"
+      },
+      "type": "NewsListing",
+      "hideFromHomePageNewestCarousel": false,
+      "hideFromHomePageMostViewedCarousel": false,
+      "hideFromMainCategoryPageNewestCarousel": false,
+      "hideFromMainCategoryPageMostViewedCarousel": false,
+      "externalReferenceCode": "e2e-news-listing",
+      "articleId": null,
+      "categoryId": null,
+      "children": [],
+      "parentId": 0
+    },
+    {
       "id": 42072,
       "name": "Ohjaajan tietosisällöt",
       "name_i18n": {

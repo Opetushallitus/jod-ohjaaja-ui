@@ -84,6 +84,11 @@
   "navigation": {
     "menu-section-title": "Information and materials for guidance"
   },
+  "news-listing": {
+    "count_zero": "No announcements",
+    "count_one": "1 announcement",
+    "count_other": "{{count}} announcements"
+  },
   "pagination": {
     "next": "Go to next page",
     "page": "Page {{page}}",

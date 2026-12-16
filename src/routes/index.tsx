@@ -15,6 +15,7 @@ import CategoryListing from './CategoryListing/CategoryListing';
 import { CategoryMain, getMainCategoryContentLoader } from './CategoryMain';
 import { Home, homeLoader } from './Home';
 import LoginPage from './LoginPage/LoginPage';
+import { getNewsListingLoader, NewsListing } from './NewsListing';
 import { Comments, Details, Favorites, ownCommentsLoader, Preferences, Profile, profileDetailsLoader } from './Profile';
 import ProfileFront from './Profile/ProfileFront/ProfileFront';
 import { ErrorBoundary, NoMatch, Root, rootLoader } from './Root';
@@ -210,6 +211,8 @@ const getLoader = (navigationTreeItem: NavigationTreeItem) => {
         getCategoryListingLoader(navigationTreeItem.categoryId ?? 0, navigationTreeItem.type),
         false,
       );
+    case 'NewsListing':
+      return withOhjaajaContext(getNewsListingLoader(navigationTreeItem), false);
     case 'Article':
       return withOhjaajaContext(
         getContentDetailsLoader(navigationTreeItem.articleId ?? 0, navigationTreeItem.externalReferenceCode),
@@ -225,6 +228,8 @@ const getElement = (navigationTreeItem: NavigationTreeItem) => {
     case 'CategoryListing':
     case 'StudyProgramsListing':
       return <CategoryListing />;
+    case 'NewsListing':
+      return <NewsListing />;
     case 'Article':
       return <ContentDetails />;
   }

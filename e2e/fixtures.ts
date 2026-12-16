@@ -40,10 +40,10 @@ export const test = base.extend<Fixtures>({
 
 /**
  * Checks the breadcrumb, from the front page to the current page. On narrow screens the current page is hidden
- * visually, but kept for screen readers.
+ * visually, but kept for screen readers. The label of the breadcrumb is in the language of the page.
  */
-export const expectBreadcrumb = async (page: Page, isMobile: boolean, crumbs: string[]) => {
-  const breadcrumb = page.getByRole('navigation', { name: 'Murupolku' });
+export const expectBreadcrumb = async (page: Page, isMobile: boolean, crumbs: string[], label = 'Murupolku') => {
+  const breadcrumb = page.getByRole('navigation', { name: label });
   await expect(breadcrumb).toHaveText(crumbs.join('/'));
   const currentPage = breadcrumb.locator('[aria-current="page"]');
   await expect(currentPage).toHaveText(crumbs.at(-1)!);
