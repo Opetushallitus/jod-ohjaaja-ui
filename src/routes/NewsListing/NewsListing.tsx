@@ -1,19 +1,19 @@
 import { useTranslation } from 'react-i18next';
-import { useLoaderData, useNavigate } from 'react-router';
+import { Link, useLoaderData, useNavigate } from 'react-router';
 
 import { EmptyState, type PageChangeDetails, Pagination } from '@jod/design-system';
 
 import { MainLayout } from '@/components';
-import { type StructuredContent } from '@/types/cms-content';
-import { getIngress } from '@/utils/cms';
+import { type News } from '@/types/cms-news';
+import { getNewsPath } from '@/utils/navigation-paths';
 import { getRichTextClasses } from '@/utils/rich-text';
 
 import { type LoaderData } from './loader';
 
-const NewsItem = ({ news, language }: { news: StructuredContent; language: string }) => {
-  const ingress = getIngress(news);
+const NewsItem = ({ news, language }: { news: News; language: string }) => {
+  const path = getNewsPath(news, language);
   return (
-    <article className="flex flex-col gap-2" data-testid={`news-listing-item-${news.id ?? ''}`}>
+    <article className="flex flex-col gap-2" data-testid={`news-listing-item-${news.id}`}>
       {news.datePublished && (
         <time dateTime={news.datePublished} className="font-semibold text-body-xs text-secondary-gray">
           {new Intl.DateTimeFormat([language], { day: 'numeric', month: 'numeric', year: 'numeric' }).format(
@@ -21,8 +21,16 @@ const NewsItem = ({ news, language }: { news: StructuredContent; language: strin
           )}
         </time>
       )}
-      <h2 className="text-heading-3">{news.title}</h2>
-      {ingress && <p className="text-body-sm">{ingress}</p>}
+      <h2 className="text-heading-3">
+        {path ? (
+          <Link to={path} className="hover:underline">
+            {news.title}
+          </Link>
+        ) : (
+          news.title
+        )}
+      </h2>
+      {news.ingress && <p className="text-body-sm">{news.ingress}</p>}
     </article>
   );
 };
