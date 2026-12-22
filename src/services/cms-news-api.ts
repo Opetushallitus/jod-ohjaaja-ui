@@ -1,41 +1,40 @@
-import { type StructuredContentPage } from '@/types/cms-content';
+import { type News, type NewsPage } from '@/types/cms-news';
 
-import { fetchFromCMS, SCOPE_ID } from './cms-api';
-import { getContentStructureId } from './navigation-loader';
+import { CMSError, fetchFromCMS } from './cms-api';
 
-// Fields needed by the news listing. The body cannot be left out, because the CMS cannot filter content fields by name.
-const NEWS_LIST_FIELDS = [
-  'id',
-  'title',
-  'externalReferenceCode',
-  'datePublished',
-  'contentStructureId',
-  'contentFields.fieldReference',
-  'contentFields.contentFieldValue.data',
-].join(',');
+// The news API of the CMS makes the slugs of the news, the same as in its sitemap, so the UI never builds them
 
-/**
- * Returns a page of the news, newest first. The news are sorted by their publication date, so an updated news item
- * keeps its place in the list.
- */
-export const getNews = (page: number, pageSize: number, lang?: string): Promise<StructuredContentPage> => {
-  const newsStructureId = getContentStructureId('news');
-  // Without the news structure the filter would be left out and the CMS would return all the content.
-  if (newsStructureId === undefined) {
-    return Promise.resolve({ actions: {}, facets: [], items: [], lastPage: 1, page: 1, pageSize, totalCount: 0 });
+/** Returns undefined for a 404 of the CMS, and throws other errors. */
+const undefinedIfNotFound = async <T>(request: Promise<T>): Promise<T | undefined> => {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof CMSError && error.status === 404) {
+      return undefined;
+    }
+    throw error;
   }
+};
 
+/** Returns a page of the news with a URL in the language, newest published first. */
+export const getNews = (page: number, pageSize: number, lang?: string): Promise<NewsPage> => {
   const queryParams = new URLSearchParams();
   queryParams.set('page', `${page}`);
   queryParams.set('pageSize', `${pageSize}`);
-  // The news are in a folder of their own, and without flattening the CMS returns only the content of the root folder.
-  queryParams.set('flatten', 'true');
-  queryParams.set('filter', `contentStructureId eq ${newsStructureId}`);
-  queryParams.set('sort', 'datePublished:desc');
-  queryParams.set('fields', NEWS_LIST_FIELDS);
+  return fetchFromCMS<NewsPage>(`/jod-news?${queryParams}`, lang);
+};
 
-  return fetchFromCMS<StructuredContentPage>(
-    `/headless-delivery/v1.0/sites/${SCOPE_ID}/structured-contents?${queryParams}`,
-    lang,
-  );
+/** Returns the news item at the slug in the language, or undefined if there is none. */
+export const getNewsBySlug = (slug: string, lang: string): Promise<News | undefined> =>
+  undefinedIfNotFound(fetchFromCMS<News>(`/jod-news/by-slug/${encodeURIComponent(slug)}`, lang));
+
+/**
+ * Returns the news item with the ERC, or undefined if there is no such news item, e.g. for an article. It is returned
+ * whatever its languages are, so it may have no URL in the language.
+ */
+export const getNewsByErc = async (erc: string, lang?: string): Promise<News | undefined> => {
+  const queryParams = new URLSearchParams();
+  queryParams.set('erc', erc);
+  const { items } = await fetchFromCMS<NewsPage>(`/jod-news?${queryParams}`, lang);
+  return items.find((news) => news.externalReferenceCode === erc);
 };

@@ -98,4 +98,44 @@ describe('useLocalizedRoutes', () => {
     const path = generateLocalizedPath('en');
     expect(path).toBe('/en/article');
   });
+
+  describe('a page known from its loader data', () => {
+    const newsMatches = (titles: Record<string, string>) => [
+      { id: 'root' },
+      { id: 'NewsListing|ajankohtaista|fi' },
+      {
+        id: 'NewsArticle|fi',
+        loaderData: { titles },
+        handle: {
+          getBreadcrumbTitle: () => 'Uutinen',
+          getLocalizedPathSegment: (lng: string, data: { titles: Record<string, string> }) => data.titles[lng] ?? null,
+        },
+      },
+    ];
+
+    beforeEach(() => {
+      (getItemPath as Mock).mockImplementation((lng: string) => `news-${lng}`);
+    });
+
+    it('is at the path segment of the language', () => {
+      mockReturnValues(newsMatches({ en: 'new-service' }), { newsSlug: 'uusi-palvelu' });
+
+      const { result } = renderHook(() => useLocalizedRoutes());
+
+      expect(result.current.generateLocalizedPath('en')).toBe('/en/news-en/new-service');
+    });
+
+    it('opens the page above it, without the query, when it is not in the language', () => {
+      mockReturnValues(
+        newsMatches({}),
+        { newsSlug: 'uusi-palvelu' },
+        defaultUseTranslationValue,
+        new URLSearchParams('p=2'),
+      );
+
+      const { result } = renderHook(() => useLocalizedRoutes());
+
+      expect(result.current.generateLocalizedPath('sv')).toBe('/sv/news-sv');
+    });
+  });
 });

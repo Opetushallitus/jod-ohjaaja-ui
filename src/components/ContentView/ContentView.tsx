@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLoaderData, useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useShallow } from 'zustand/react/shallow';
 
 import { CookieConsentGuard, cx } from '@jod/design-system';
@@ -13,21 +13,30 @@ import {
   JodShare,
 } from '@jod/design-system/icons';
 
-import { FeatureCard, GuidanceCard, MainLayout } from '@/components';
-import { createLoginDialogFooter } from '@/components/createLoginDialogFooter';
 import { useFeature } from '@/hooks/useFeatures/useFeatures';
 import { useLoginLink } from '@/hooks/useLoginLink';
 import { useModal } from '@/hooks/useModal';
 import { useOhjaajaProfile } from '@/stores/useSessionManagerStore';
 import { useSuosikitStore } from '@/stores/useSuosikitStore';
-import { ContentDocument, ContentLink } from '@/types/cms-content';
-import { getAdaptiveMediaSrc, getContentSegments, getDocuments, getImage, getKeywords, getLinks } from '@/utils/cms';
+import { ContentDocument, ContentLink, type StructuredContent } from '@/types/cms-content';
+import {
+  getAdaptiveMediaSrc,
+  getContentSegments,
+  getDocuments,
+  getImage,
+  getIngress,
+  getKeywords,
+  getLinks,
+} from '@/utils/cms';
 import { getSearchUrl } from '@/utils/navigation';
 import { getRichTextClasses } from '@/utils/rich-text';
 import { getLinkTo } from '@/utils/routeUtils';
 import { share } from '@/utils/share';
 
-import { LoaderData } from './loader';
+import { createLoginDialogFooter } from '../createLoginDialogFooter';
+import { FeatureCard } from '../FeatureCard/FeatureCard';
+import GuidanceCard from '../GuidanceCard/GuidanceCard';
+import { MainLayout } from '../MainLayout/MainLayout';
 
 interface ActionButtonProps {
   label: string;
@@ -36,7 +45,7 @@ interface ActionButtonProps {
   onClick: () => void;
 }
 
-export const ActionButton = ({ label, icon, className = '', onClick, ...rest }: ActionButtonProps) => {
+const ActionButton = ({ label, icon, className = '', onClick, ...rest }: ActionButtonProps) => {
   return (
     <button
       aria-label={label}
@@ -61,8 +70,22 @@ interface DocumentsAndLinksProps {
   links: ContentLink[];
 }
 
-const ContentDetails = () => {
-  const { data } = useLoaderData<LoaderData>();
+interface ContentViewProps {
+  content: StructuredContent;
+  /** Shown above the title, e.g. a link to the listing of the content */
+  label?: React.ReactNode;
+  /** The date shown as the creation date, by default the date the content was created */
+  dateCreated?: string;
+  showPrintAction?: boolean;
+}
+
+/** The page of a content item from the CMS: an article or a news item. */
+export const ContentView = ({
+  content: data,
+  label,
+  dateCreated: createdAt = data.dateCreated,
+  showPrintAction = true,
+}: ContentViewProps) => {
   const user = useOhjaajaProfile();
   const {
     i18n: { language },
@@ -96,10 +119,10 @@ const ContentDetails = () => {
     }
   };
 
-  const dateCreated = data.dateCreated
+  const dateCreated = createdAt
     ? new Intl.DateTimeFormat([language], {
         dateStyle: 'medium',
-      }).format(new Date(data.dateCreated))
+      }).format(new Date(createdAt))
     : '';
   const dateModified = data.dateModified
     ? new Intl.DateTimeFormat([language], { dateStyle: 'medium' }).format(new Date(data.dateModified))
@@ -110,10 +133,24 @@ const ContentDetails = () => {
   const links = getLinks(data);
   const documents = getDocuments(data);
   const keywords = getKeywords(data);
+  const ingress = getIngress(data);
 
   const imageSrc = getAdaptiveMediaSrc(image?.id, image?.title, 'article');
   const imageAlt = image?.description;
   const imageCopyright = imageAlt?.split(' Kuva: ').length === 2 ? imageAlt?.split(' Kuva: ')[1] : undefined;
+
+  const dates = (
+    <div className="flex flex-col">
+      <div className="flex" data-testid="content-created">
+        <div className="mx-1">{t('content-details.date-created')}</div>
+        <div className="mx-3">{dateCreated}</div>
+      </div>
+      <div className="flex" data-testid="content-modified">
+        <div className="mx-1">{t('content-details.date-modified')}</div>
+        <div className="mx-3">{dateModified}</div>
+      </div>
+    </div>
+  );
 
   const doPrint = () => {
     globalThis.print();
@@ -139,29 +176,27 @@ const ContentDetails = () => {
       }
     >
       <title>{data.title}</title>
+      {ingress && <meta name="description" content={ingress} />}
       <div className="col-span-2 flex flex-col gap-6 bg-white p-7 sm:gap-7" data-testid="content-details">
+        {label}
         <h1 className="text-heading-1 wrap-break-word hyphens-auto" data-testid="content-title">
           {data.title}
         </h1>
-        <div className="flex" data-testid="content-created">
-          <div className="mx-1 -mt-6">{t('content-details.date-created')}</div>
-          <div className="mx-3 -mt-6">{dateCreated}</div>
-        </div>
-        <div className="flex" data-testid="content-modified">
-          <div className="mx-1 -mt-7">{t('content-details.date-modified')}</div>
-          <div className="mx-3 -mt-7">{dateModified}</div>
-        </div>
-        <div className="space-between flex flex-col gap-5 sm:flex-row sm:gap-6">
-          <div className="flex flex-col">
-            {image && (
+        {/* Without an image, the actions are next to the dates. */}
+        {image && <div className="-mt-6">{dates}</div>}
+        <div className={cx('flex flex-col gap-5 sm:flex-row sm:gap-6', !image && '-mt-6')}>
+          {image ? (
+            <div className="flex flex-col">
               <div data-testid="content-image" className="max-h-[217px] max-w-[386px] shrink-0">
                 <img src={imageSrc} alt={image.description} className="object-contain object-left" />
               </div>
-            )}
-            {imageCopyright && (
-              <span className="block font-arial text-body-xs text-secondary-gray">@ {imageCopyright}</span>
-            )}
-          </div>
+              {imageCopyright && (
+                <span className="block font-arial text-body-xs text-secondary-gray">@ {imageCopyright}</span>
+              )}
+            </div>
+          ) : (
+            dates
+          )}
 
           <div
             className="flex flex-1 flex-row flex-wrap place-items-end justify-end gap-3 sm:flex-col sm:justify-start print:hidden"
@@ -185,7 +220,7 @@ const ContentDetails = () => {
               onClick={() => share(t('front-page'), data.title, globalThis.location.href)}
               data-testid="action-share"
             />
-            {!!globalThis.print && (
+            {showPrintAction && !!globalThis.print && (
               <ActionButton
                 label={t('common:print')}
                 icon={<JodPrint className="text-accent" />}
@@ -283,5 +318,3 @@ const DocumentsAndLinks = ({ documents, links }: DocumentsAndLinksProps) => {
     )
   );
 };
-
-export default ContentDetails;
