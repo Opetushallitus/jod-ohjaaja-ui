@@ -5,6 +5,7 @@ export { SortMenu, type SortOption } from './ButtonMenu/SortMenu';
 export { CategoryList } from './CategoryList/CategoryList';
 export { ConfirmDialogWrapper, type ConfirmDialogWrapperProps } from './ConfirmDialogWrapper/ConfirmDialogWrapper';
 export { ContentList } from './ContentList/ContentList';
+export { ContentView } from './ContentView/ContentView';
 export { EmptyStateWithCategoryLinks } from './EmptyStateWithCategoryLinks/EmptyStateWithCategoryLinks';
 export { FeatureCard } from './FeatureCard/FeatureCard';
 export { FeedbackModal } from './FeedbackModal/FeedbackModal';

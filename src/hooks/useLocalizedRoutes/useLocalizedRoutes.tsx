@@ -1,10 +1,28 @@
+import { type TFunction } from 'i18next';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, useMatches, useParams, useSearchParams } from 'react-router';
 
 import { LangCode } from '@/i18n/config';
 import { isNavigationItemType } from '@/types/cms-navigation';
+import { isLoaderDataRouteHandle } from '@/types/route-handle';
 import { getItemPath } from '@/utils/navigation-paths';
+
+const getRouteSegment = (id: string, lng: string, t: TFunction): string | undefined => {
+  if (id === 'root') {
+    return lng;
+  }
+  const pathParts = id.split('|');
+  if (pathParts.length < 2) {
+    return undefined;
+  }
+  if (pathParts.length === 2) {
+    // Replace path parameters with translations
+    return pathParts[0].replace(/{([^{}]*)}/g, (_m, translationKey: string) => t(translationKey, { lng }));
+  }
+  const [type, name] = pathParts;
+  return isNavigationItemType(type) ? getItemPath(lng as LangCode, type, name) : undefined;
+};
 
 export const useLocalizedRoutes = () => {
   const matches = useMatches();
@@ -17,26 +35,19 @@ export const useLocalizedRoutes = () => {
     (lng: string) => {
       const pathnameParts: string[] = [];
       for (const match of matches) {
-        const { id } = match;
-        if (id === 'root') {
-          // Add language to root
-          pathnameParts.push(lng);
-        } else if (id.includes('|')) {
-          const pathParts = id.split('|');
-          if (pathParts.length <= 2) {
-            // Split id to get path
-            const path = pathParts[0];
-            // Replace path parameters with translations
-            const localizedPath = path.replace(/{([^{}]*)}/g, (_m, translationKey: string) => {
-              return t(translationKey, { lng });
-            });
-            pathnameParts.push(localizedPath);
-          } else {
-            const type = pathParts[0];
-            const name = pathParts[1];
-            if (isNavigationItemType(type)) {
-              pathnameParts.push(getItemPath(lng as LangCode, type, name));
-            }
+        const { id, handle } = match;
+        if (isLoaderDataRouteHandle(handle)) {
+          const segment =
+            match.loaderData === undefined ? null : handle.getLocalizedPathSegment(lng as LangCode, match.loaderData);
+          if (segment === null) {
+            // The page is not in the language: open the page above it, without the query of this page
+            return generatePath(`/${pathnameParts.join('/')}`, params);
+          }
+          pathnameParts.push(segment);
+        } else {
+          const segment = getRouteSegment(id, lng, t);
+          if (segment !== undefined) {
+            pathnameParts.push(segment);
           }
         }
       }

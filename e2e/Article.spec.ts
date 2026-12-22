@@ -8,6 +8,7 @@ test('shows the article content from the CMS', async ({ page, isMobile, open }) 
   await expect(article.getByRole('heading', { level: 1, name: crear.title })).toBeVisible();
   await expectBreadcrumb(page, isMobile, ['Ohjaajan osio', 'Asiakastyön tueksi', 'Itsetuntemus', crear.title]);
   await expect(article.getByRole('img', { name: 'Kuvituskuva' })).toBeVisible();
+  await expect(article.getByRole('button', { name: 'Tulosta' })).toBeVisible();
   await expect(article.getByTestId('content-body')).toContainText(
     'CREAR on digitaalinen palvelutarpeen arviointityökalu',
   );

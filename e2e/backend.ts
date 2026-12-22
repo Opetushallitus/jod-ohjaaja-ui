@@ -3,6 +3,7 @@ import type { Page, Request, Route } from '@playwright/test';
 import type { components } from '../src/api/schema';
 import type { Category, StructuredContent, StructuredContentPage } from '../src/types/cms-content';
 import type { CMSNavigationMenu } from '../src/types/cms-navigation';
+import type { News, NewsPage } from '../src/types/cms-news';
 import articlesJson from './fixtures/cms/articles.json' with { type: 'json' };
 import navigationJson from './fixtures/cms/navigation.json' with { type: 'json' };
 import tagsJson from './fixtures/cms/tags.json' with { type: 'json' };
@@ -35,6 +36,28 @@ const sivu = <T>(items: T[]) => ({ sisalto: items, maara: items.length, sivuja: 
 const numbersAfter = (filter: string, operator: 'eq' | 'ne') =>
   [...filter.matchAll(new RegExp(String.raw`t ${operator} (\d+)`, 'g'))].map((m) => Number(m[1]));
 
+/** A news item of the CMS news API (jod-news). Its content is in the articles, by its ID. */
+export interface FakeNews {
+  id: number;
+  externalReferenceCode: string;
+  datePublished: string;
+  /** The title by locale, e.g. fi-FI, in the languages the news item is translated into. */
+  titles: Record<string, string>;
+  ingress?: string;
+  /** The slug by locale, in the languages the news item has a URL in. */
+  slug_i18n: News['slug_i18n'];
+}
+
+/** Like the CMS: in the language of the request, or in Finnish if the news item is not translated into it. */
+const toNewsDto = (news: FakeNews, locale: string): News => ({
+  id: news.id,
+  externalReferenceCode: news.externalReferenceCode,
+  title: news.titles[locale] ?? news.titles['fi-FI'],
+  ingress: news.ingress,
+  datePublished: news.datePublished,
+  slug_i18n: news.slug_i18n,
+});
+
 const categoryIdsOf = (article: StructuredContent) =>
   (article.taxonomyCategoryBriefs ?? []).map((brief) => brief.taxonomyCategoryId);
 
@@ -63,8 +86,12 @@ export class FakeBackend {
   readonly loginRequests: URL[] = [];
   /** Form fields of logout submissions (`POST /ohjaaja/logout`); `deletion=true` deletes the profile. */
   readonly logoutRequests: Record<string, string>[] = [];
+  /** CMS navigation, a copy of the fixture that a test may modify. */
+  navigation: CMSNavigationMenu = structuredClone(navigation);
   /** CMS articles, a copy of the fixtures that a test may modify. */
   articles: StructuredContent[] = structuredClone(articles);
+  /** News of the CMS news API, while the NEWS feature is on. Their content must be in the articles. */
+  news: FakeNews[] = [];
   readonly unhandledRequests: string[] = [];
 
   signIn(user: Partial<Schemas['OhjaajaCsrfDto']> = {}) {
@@ -281,20 +308,67 @@ export class FakeBackend {
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: EMPTY_IMAGE });
     }
     if (path === `${CMS_PREFIX}/jod-navigation/20117`) {
-      return json(route, navigation);
+      return json(route, this.navigation);
     }
     if (path === `${CMS_PREFIX}/jod-tags/20117`) {
       return json(route, tags);
     }
     if ((match = path.match(/\/headless-delivery\/v1\.0\/structured-contents\/(\d+)$/))) {
       const article = this.articles.find((a) => a.id === Number(match![1]));
-      return article ? json(route, article) : json(route, { status: 'NOT_FOUND' }, 404);
+      return article ? json(route, this.localize(article, request)) : json(route, { status: 'NOT_FOUND' }, 404);
     }
     if (path === `${CMS_PREFIX}/headless-delivery/v1.0/sites/20117/structured-contents`) {
       return json(route, this.queryArticles(url.searchParams));
     }
+    if (path === `${CMS_PREFIX}/jod-news`) {
+      return json(route, this.queryNews(url.searchParams, request));
+    }
+    const newsSlug = /\/jod-news\/by-slug\/([^/]+)$/.exec(path)?.[1];
+    if (newsSlug) {
+      const locale = request.headers()['accept-language'];
+      const slug = decodeURIComponent(newsSlug);
+      const news = this.publishedNews().find((item) => item.slug_i18n[locale as keyof News['slug_i18n']] === slug);
+      return news ? json(route, toNewsDto(news, locale)) : json(route, { message: 'News not found' }, 404);
+    }
 
     return this.unhandled(route, request);
+  }
+
+  /** The title of a news item is in the language of the request, like in the CMS. */
+  private localize(content: StructuredContent, request: Request): StructuredContent {
+    const titles = this.news.find((news) => news.id === content.id)?.titles;
+    return { ...content, title: titles?.[request.headers()['accept-language']] ?? content.title };
+  }
+
+  /** Like the CMS, there are no news while the NEWS feature is off. Newest first. */
+  private publishedNews(): FakeNews[] {
+    return this.features.NEWS ? [...this.news].sort((a, b) => b.datePublished.localeCompare(a.datePublished)) : [];
+  }
+
+  /** The news with the ERCs in all languages, or a page of the news with a URL in the language of the request. */
+  private queryNews(params: URLSearchParams, request: Request): NewsPage {
+    const locale = request.headers()['accept-language'];
+    const ercs = params.getAll('erc').flatMap((erc) => erc.split(','));
+    if (ercs.length > 0) {
+      const items = this.publishedNews().filter((news) => ercs.includes(news.externalReferenceCode));
+      return {
+        items: items.map((news) => toNewsDto(news, locale)),
+        page: 1,
+        pageSize: Math.max(1, items.length),
+        totalCount: items.length,
+        lastPage: 1,
+      };
+    }
+    const items = this.publishedNews().filter((news) => locale in news.slug_i18n);
+    const page = Number(params.get('page') ?? 1);
+    const pageSize = Number(params.get('pageSize') ?? 20);
+    return {
+      items: items.slice((page - 1) * pageSize, page * pageSize).map((news) => toNewsDto(news, locale)),
+      page,
+      pageSize,
+      totalCount: items.length,
+      lastPage: Math.max(1, Math.ceil(items.length / pageSize)),
+    };
   }
 
   /** Implements the subset of the Liferay headless-delivery filters that the app uses. */

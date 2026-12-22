@@ -56,10 +56,13 @@ const excludeNewsCondition = () => {
   return newsStructureId === undefined ? undefined : `contentStructureId ne ${newsStructureId}`;
 };
 
-export const getContentByArticleId = async (articleId: number) => {
+export const getContentByArticleId = async (articleId: number, lang?: string) => {
   const queryParams = new URLSearchParams();
   queryParams.set('nestedFields', 'embeddedTaxonomyCategory');
-  return fetchFromCMS<StructuredContent>(`/headless-delivery/v1.0/structured-contents/${articleId}?${queryParams}`);
+  return fetchFromCMS<StructuredContent>(
+    `/headless-delivery/v1.0/structured-contents/${articleId}?${queryParams}`,
+    lang,
+  );
 };
 
 export const getNewestContent = (ignoreCategoryIds?: number[]) => {

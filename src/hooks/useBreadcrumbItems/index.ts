@@ -1,20 +1,29 @@
 import { useTranslation } from 'react-i18next';
 import { useMatches, type UIMatch } from 'react-router';
 
+import { isLoaderDataRouteHandle } from '@/types/route-handle';
+
 type OhjaajaHandle = {
   title?: string;
   type?: string;
 };
 
+const getTitle = (match: UIMatch<unknown, unknown>): string | undefined => {
+  const { handle } = match;
+  if (isLoaderDataRouteHandle(handle)) {
+    return match.loaderData === undefined ? undefined : handle.getBreadcrumbTitle(match.loaderData);
+  }
+  return (handle as OhjaajaHandle | undefined)?.title;
+};
+
 export const useBreadcrumbItems = () => {
-  const matches = useMatches() as UIMatch<unknown, OhjaajaHandle>[];
+  const matches = useMatches();
   const { t } = useTranslation();
 
-  const validMatches = matches.filter((m) => m.handle?.title || m.id === 'root');
+  const validMatches = matches.filter((m) => getTitle(m) || m.id === 'root');
   return validMatches
-    .filter((m) => m.handle?.title || m.id === 'root')
-    .map((match: UIMatch<unknown, OhjaajaHandle>, index: number) => {
-      const title = match.handle?.title;
+    .map((match, index: number) => {
+      const title = getTitle(match);
       const isLast = index === validMatches.length - 1;
       const isRoot = match.id === 'root';
 

@@ -5,9 +5,10 @@ import { NoteStackProvider } from '@jod/design-system';
 import { withOhjaajaContext } from '@/auth';
 import { ModalProvider } from '@/hooks/useModal';
 import i18n, { supportedLanguageCodes } from '@/i18n/config';
-import { ContentDetails, getContentDetailsLoader } from '@/routes/ContentDetails';
+import { Article, getArticleLoader } from '@/routes/Article';
 import { getNavigationTreeItems } from '@/services/navigation-loader';
 import { NavigationTreeItem } from '@/types/cms-navigation';
+import { getNewsListing } from '@/utils/navigation-paths';
 
 import articleRedirectLoader from './articleRedirectLoader';
 import { getCategoryListingLoader } from './CategoryListing';
@@ -15,6 +16,7 @@ import CategoryListing from './CategoryListing/CategoryListing';
 import { CategoryMain, getMainCategoryContentLoader } from './CategoryMain';
 import { Home, homeLoader } from './Home';
 import LoginPage from './LoginPage/LoginPage';
+import { getNewsArticleLoader, NewsArticle, newsArticleHandle, NewsArticleErrorBoundary } from './NewsArticle';
 import { getNewsListingLoader, NewsListing } from './NewsListing';
 import { Comments, Details, Favorites, ownCommentsLoader, Preferences, Profile, profileDetailsLoader } from './Profile';
 import ProfileFront from './Profile/ProfileFront/ProfileFront';
@@ -177,7 +179,17 @@ const getRoute = (navigationTreeItem: NavigationTreeItem): RouteObject => {
     },
   };
 
-  if (navigationTreeItem.children.length === 0) {
+  if (getNewsListing(navigationTreeItem.lng)?.item === navigationTreeItem) {
+    // The news are not in the navigation, so their route is after the navigation items under the listing
+    return {
+      ...route,
+      children: [
+        { index: true, element: getElement(navigationTreeItem), loader: getLoader(navigationTreeItem) },
+        ...navigationTreeItem.children.map(getRoute),
+        createNewsArticleRoute(navigationTreeItem),
+      ],
+    };
+  } else if (navigationTreeItem.children.length === 0) {
     return {
       ...route,
       loader: getLoader(navigationTreeItem),
@@ -198,6 +210,15 @@ const getRoute = (navigationTreeItem: NavigationTreeItem): RouteObject => {
   }
 };
 
+const createNewsArticleRoute = (newsListing: NavigationTreeItem): RouteObject => ({
+  id: `NewsArticle|${newsListing.lng}`,
+  path: ':newsSlug',
+  handle: newsArticleHandle,
+  loader: withOhjaajaContext(getNewsArticleLoader(newsListing), false),
+  element: <NewsArticle />,
+  errorElement: <NewsArticleErrorBoundary />,
+});
+
 const getLoader = (navigationTreeItem: NavigationTreeItem) => {
   switch (navigationTreeItem.type) {
     case 'CategoryMain':
@@ -215,7 +236,7 @@ const getLoader = (navigationTreeItem: NavigationTreeItem) => {
       return withOhjaajaContext(getNewsListingLoader(navigationTreeItem), false);
     case 'Article':
       return withOhjaajaContext(
-        getContentDetailsLoader(navigationTreeItem.articleId ?? 0, navigationTreeItem.externalReferenceCode),
+        getArticleLoader(navigationTreeItem.articleId ?? 0, navigationTreeItem.externalReferenceCode),
         false,
       );
   }
@@ -231,7 +252,7 @@ const getElement = (navigationTreeItem: NavigationTreeItem) => {
     case 'NewsListing':
       return <NewsListing />;
     case 'Article':
-      return <ContentDetails />;
+      return <Article />;
   }
   return undefined;
 };
