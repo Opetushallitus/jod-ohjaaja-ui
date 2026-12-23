@@ -8,13 +8,15 @@ import { JodSettings } from '@jod/design-system/icons';
 import { CategoryList, EmptyStateWithCategoryLinks, MainLayout, SortMenu } from '@/components';
 import { ButtonMenu } from '@/components/ButtonMenu/ButtonMenu';
 import { ProfileNavigation } from '@/components/MainLayout/ProfileNavigation';
+import { NewsGroup } from '@/components/NewsGroup/NewsGroup';
 import { SuggestNewContent } from '@/components/SuggestNewContent/SuggestNewContent';
+import { getArticlesAndNewsByErcs } from '@/routes/Profile/getArticlesAndNewsByErcs';
 import TagFilterList from '@/routes/Search/TagFilterList';
-import { getArticlesByErcs } from '@/services/cms-article-api';
 import { getNavigationTreeItems } from '@/services/navigation-loader';
 import { useIsLoggedIn } from '@/stores/useSessionManagerStore';
 import { useSuosikitStore } from '@/stores/useSuosikitStore';
 import { type Category, type StructuredContent } from '@/types/cms-content';
+import { type News } from '@/types/cms-news';
 import { isSort, type Sort } from '@/types/sort';
 import { filterArticlesByTags, getKeywords, groupArticlesByCategory, sortSuosikkiArticles } from '@/utils/cms';
 
@@ -26,6 +28,7 @@ const Favorites = () => {
 
   const { lg } = useMediaQueries();
   const [articlesByCategory, setArticlesByCategory] = React.useState<Record<string, StructuredContent[]> | null>(null);
+  const [news, setNews] = React.useState<News[]>([]);
   const [selectedTagIds, setSelectedTagIds] = React.useState<string[]>([]);
   const isLoggedIn = useIsLoggedIn();
 
@@ -44,17 +47,16 @@ const Favorites = () => {
     const navigationTreeItems = getNavigationTreeItems().filter((item) => item.lng === language);
 
     const fetchArticles = async () => {
-      const fetchedArticles = await getArticlesByErcs(suosikit.map((suosikki) => suosikki.artikkeliErc));
-      if (fetchedArticles.items.length === 0) {
-        setArticlesByCategory(null);
-      } else {
-        setArticlesByCategory(groupArticlesByCategory(fetchedArticles.items, navigationTreeItems));
-      }
+      const ercs = suosikit.map((suosikki) => suosikki.artikkeliErc);
+      const { articles, news: fetchedNews } = await getArticlesAndNewsByErcs(ercs, language);
+      setArticlesByCategory(articles.length === 0 ? null : groupArticlesByCategory(articles, navigationTreeItems));
+      setNews(fetchedNews);
     };
     if (suosikit.length > 0) {
       void fetchArticles();
     } else {
       setArticlesByCategory(null);
+      setNews([]);
     }
   }, [suosikit, language]);
 
@@ -91,6 +93,9 @@ const Favorites = () => {
   };
 
   const visibleArticlesByCategory = getFilteredAndSortedArticles();
+  // The news have no tags, so they are left out while filtering by tags
+  const visibleNews =
+    selectedTagIds.length === 0 ? sortSuosikkiArticles([...news], sort, suosikit, (item) => item.datePublished) : [];
 
   const tags = visibleArticlesByCategory
     ? Object.entries(visibleArticlesByCategory)
@@ -176,15 +181,18 @@ const Favorites = () => {
         )}
         <div data-testid="favorites-content">
           {suosikit.length > 0 ? (
-            Object.entries(visibleArticlesByCategory).map(([category, articles]) => (
-              <CategoryList
-                key={category}
-                category={category}
-                articles={articles}
-                isLoggedIn={isLoggedIn}
-                data-testid={`favorites-category-${category}`}
-              />
-            ))
+            <>
+              <NewsGroup news={visibleNews} testId="favorites" />
+              {Object.entries(visibleArticlesByCategory).map(([category, articles]) => (
+                <CategoryList
+                  key={category}
+                  category={category}
+                  articles={articles}
+                  isLoggedIn={isLoggedIn}
+                  data-testid={`favorites-category-${category}`}
+                />
+              ))}
+            </>
           ) : (
             <EmptyStateWithCategoryLinks
               emptyStateText={t('profile.favorites.no-favorites')}

@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getMostRecentViewedArtikkeliErcs, getMostViewedArtikkeliErcs } from './artikkelinKatselu';
+import {
+  addArtikkelinKatselu,
+  getMostRecentViewedArtikkeliErcs,
+  getMostViewedArtikkeliErcs,
+} from './artikkelinKatselu';
 import { client } from './client';
 
 vi.mock('./client', () => ({
   client: {
     GET: vi.fn(),
+    POST: vi.fn(),
   },
 }));
 
@@ -34,5 +39,11 @@ describe('artikkelinKatselu', () => {
       '/api/artikkeli/viimeksi-katsellut',
       expect.objectContaining({ params: { query: { tyyppi: ['ARTIKKELI'] } } }),
     );
+  });
+
+  it('should show the content even if its view cannot be recorded', async () => {
+    vi.mocked(client.POST).mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(addArtikkelinKatselu('a')).resolves.toBeUndefined();
   });
 });

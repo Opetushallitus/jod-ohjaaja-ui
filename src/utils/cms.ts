@@ -256,17 +256,26 @@ export const filterArticlesByTags = (articles: StructuredContent[], tagIds: stri
   });
 };
 
+/** An article or a news item in the lists of the favorites and comments pages. */
+interface SortableContent {
+  title: string;
+  externalReferenceCode?: string;
+  dateCreated?: string;
+}
+
 /**
  * Sort articles based on the selected criteria
  * @param articles The articles to sort
  * @param sort The sorting criteria
  * @param suosikit The user's favorite articles - optional
+ * @param getDate The date of an article for sorting by the newest or oldest, by default the creation date
  * @returns The sorted articles
  */
-export const sortSuosikkiArticles = (
-  articles: StructuredContent[],
+export const sortSuosikkiArticles = <T extends SortableContent>(
+  articles: T[],
   sort: Sort,
   suosikit?: components['schemas']['SuosikkiDto'][],
+  getDate: (item: T) => string | undefined = (item) => item.dateCreated,
 ) => {
   switch (sort) {
     case 'a-z':
@@ -279,11 +288,11 @@ export const sortSuosikkiArticles = (
       });
     case 'latest':
       return articles.sort((a, b) => {
-        return new Date(b.dateCreated ?? Date.now()).getTime() - new Date(a.dateCreated ?? Date.now()).getTime();
+        return new Date(getDate(b) ?? Date.now()).getTime() - new Date(getDate(a) ?? Date.now()).getTime();
       });
     case 'oldest':
       return articles.sort((a, b) => {
-        return new Date(a.dateCreated ?? Date.now()).getTime() - new Date(b.dateCreated ?? Date.now()).getTime();
+        return new Date(getDate(a) ?? Date.now()).getTime() - new Date(getDate(b) ?? Date.now()).getTime();
       });
     case 'latest-added-to-favorites':
       if (!suosikit) return articles;
@@ -297,8 +306,8 @@ export const sortSuosikkiArticles = (
   }
 };
 
-export const sortKommenttiArticles = (
-  articles: StructuredContent[],
+export const sortKommenttiArticles = <T extends SortableContent>(
+  articles: T[],
   sort: Sort,
   kommentit?: components['schemas']['KommentoidutArtikkelitDto'][],
 ) => {

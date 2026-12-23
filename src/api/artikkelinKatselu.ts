@@ -13,15 +13,20 @@ const ARRAY_QUERY_SERIALIZER = {
   },
 } as const;
 
+/** Records the view of the content. It is best effort: the page is shown even if the backend cannot be reached. */
 export const addArtikkelinKatselu = async (artikkeliErc?: string) => {
   if (artikkeliErc !== undefined) {
-    await client.POST(ARTIKKELIN_KATSELU_PATH, {
-      params: {
-        path: {
-          artikkeliErc,
+    try {
+      await client.POST(ARTIKKELIN_KATSELU_PATH, {
+        params: {
+          path: {
+            artikkeliErc,
+          },
         },
-      },
-    });
+      });
+    } catch {
+      // The view is left unrecorded
+    }
   }
 };
 

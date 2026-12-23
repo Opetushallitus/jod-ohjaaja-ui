@@ -1,4 +1,5 @@
 import type { ContentField, StructuredContent } from '../src/types/cms-content';
+import { crear } from './articles';
 import { type FakeBackend, type FakeNews, navigation } from './backend';
 import { expect, expectBreadcrumb, test } from './fixtures';
 
@@ -109,6 +110,28 @@ test('news listing is paginated', async ({ page, open, backend }) => {
 
   await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista?p=2');
   await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Uutinen 11', 'Uutinen 12']);
+});
+
+test('a page past the last one opens the last page of the same news listing', async ({ page, open, backend }) => {
+  addNews(backend, 12);
+  const [newsListing] = backend.navigation.navigationItems;
+  backend.navigation.navigationItems.push({
+    ...structuredClone(newsListing),
+    id: 42501,
+    externalReferenceCode: 'e2e-another-news-listing',
+    name: 'Toinen',
+    name_i18n: { 'fi-FI': 'Toinen', 'en-US': 'Another', 'sv-SE': 'Annan' },
+    slug: 'toinen',
+    slug_i18n: { 'fi-FI': 'toinen', 'en-US': 'another', 'sv-SE': 'annan' },
+  });
+
+  await open('ajankohtaista?p=5');
+  await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista?p=2');
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Uutinen 11', 'Uutinen 12']);
+
+  await open('toinen?p=5');
+  await expect(page).toHaveURL('/ohjaaja/fi/toinen?p=2');
+  await expect(page.getByRole('heading', { level: 1, name: 'Toinen' })).toBeVisible();
 });
 
 test('news listing lists the news that have a URL in its language', async ({ page, isMobile, open, backend }) => {
@@ -344,5 +367,77 @@ test.describe('home page news', () => {
 
     await expect(page.getByRole('heading', { level: 2, name: 'Kirjaudu Ohjaajan osioon' })).toBeVisible();
     await expect(page.getByTestId('news-feed')).toBeHidden();
+  });
+});
+
+test.describe('favorite and commented news', () => {
+  test.beforeEach(({ backend }) => {
+    backend.signIn();
+  });
+
+  test('a news item saved as a favorite is in the favorites under the news listing', async ({
+    page,
+    open,
+    backend,
+  }) => {
+    const [{ news }] = addNews(backend, 4);
+    backend.suosikit.push(
+      { id: 's1', artikkeliErc: crear.erc, luotu: '2026-12-10T00:00:00Z' },
+      { id: 's2', artikkeliErc: 'e2e-news-3', luotu: '2026-12-11T00:00:00Z' },
+      { id: 's3', artikkeliErc: 'e2e-news-2', luotu: '2026-12-12T00:00:00Z' },
+    );
+    await open('ajankohtaista/uutinen-1');
+
+    await page.getByTestId('content-details').getByRole('button', { name: 'Tallenna suosikiksi' }).click();
+    await expect(page.getByText('Suosikki lisätty.')).toBeVisible();
+    expect(backend.suosikit.at(-1)?.artikkeliErc).toBe(news.externalReferenceCode);
+
+    await open('ohjaajan-profiili/suosikit');
+    const main = page.getByRole('main');
+    await expect(main.getByText('Olet tallentanut 4 suosikkia.')).toBeVisible();
+    await expect(page.getByTestId('favorites-content').getByRole('heading', { level: 2 })).toHaveText([
+      'Ajankohtaista (3)',
+      'Asiakastyön tueksi (1)',
+    ]);
+    const newsTitles = page.getByTestId('favorites-news-group-items').getByRole('heading', { level: 3 });
+    await expect(newsTitles).toHaveText(['Uutinen 1', 'Uutinen 2', 'Uutinen 3']);
+
+    await main.getByRole('button', { name: 'Järjestä' }).click();
+    await page.getByRole('radio', { name: 'Vanhimmasta uusimpaan' }).click();
+    await expect(newsTitles).toHaveText(['Uutinen 3', 'Uutinen 2', 'Uutinen 1']);
+    await page.keyboard.press('Escape');
+
+    await main.getByRole('link', { name: 'Uutinen 2' }).click();
+    await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista/uutinen-2');
+  });
+
+  test('a commented news item is in the own comments under the news listing', async ({ page, open, backend }) => {
+    addNews(backend, 1);
+    await open('ajankohtaista/uutinen-1');
+
+    const comments = page.getByTestId('comments');
+    await comments.getByRole('textbox').fill('Kommentti uutiseen');
+    await comments.getByRole('button', { name: 'Lähetä' }).click();
+    await expect(comments.getByTestId('comment-text')).toHaveText(['Kommentti uutiseen']);
+
+    await open('ohjaajan-profiili/omat-kommentit');
+    const main = page.getByRole('main');
+    await expect(main.getByText('Olet jättänyt kommentteja 1 sisältöön.')).toBeVisible();
+    await expect(main.getByRole('heading', { level: 2, name: 'Ajankohtaista (1)' })).toBeVisible();
+
+    await main.getByRole('link', { name: 'Uutinen 1' }).click();
+    await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista/uutinen-1');
+    await expect(page.getByTestId('comments').getByTestId('comment-text')).toHaveText(['Kommentti uutiseen']);
+  });
+
+  test('the comments of a news item are hidden when the COMMENTS feature is off', async ({ page, open, backend }) => {
+    addNews(backend, 1);
+    backend.features.COMMENTS = false;
+    const featureChecked = page.waitForResponse('**/api/feature/COMMENTS');
+    await open('ajankohtaista/uutinen-1');
+    await featureChecked;
+
+    await expect(page.getByTestId('content-details')).toBeVisible();
+    await expect(page.getByTestId('comments')).toBeHidden();
   });
 });

@@ -2,7 +2,6 @@ import { replace } from 'react-router';
 
 import { getNews } from '@/services/cms-news-api';
 import { type NavigationTreeItem } from '@/types/cms-navigation';
-import { getNewsListingPath } from '@/utils/navigation-paths';
 
 export const NEWS_PAGE_SIZE = 10;
 
@@ -11,10 +10,16 @@ const getNewsListingLoader =
   async ({ request }: { request: Request }) => {
     const page = Math.max(1, Math.floor(Number(new URL(request.url).searchParams.get('p'))) || 1);
     const news = await getNews(page, NEWS_PAGE_SIZE, lng);
-    // A page past the last one, e.g. after a language change to a language with fewer news, opens the last page
-    const newsListingPath = getNewsListingPath(lng);
-    if (page > 1 && page > news.lastPage && newsListingPath) {
-      throw replace(news.lastPage > 1 ? `${newsListingPath}?p=${news.lastPage}` : newsListingPath);
+    // A page past the last one, e.g. after a language change to a language with fewer news, opens the last page.
+    // The URL is the listing's own, as there may be several news listings.
+    if (page > 1 && page > news.lastPage) {
+      const lastPageUrl = new URL(request.url);
+      if (news.lastPage > 1) {
+        lastPageUrl.searchParams.set('p', `${news.lastPage}`);
+      } else {
+        lastPageUrl.searchParams.delete('p');
+      }
+      throw replace(lastPageUrl.href);
     }
     return { title, description, news };
   };
