@@ -289,3 +289,60 @@ test.describe('news page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Uutinen 1' })).toBeVisible();
   });
 });
+
+test.describe('home page news', () => {
+  test('shows the three newest news beside the login card and links to the news listing', async ({
+    page,
+    open,
+    backend,
+  }) => {
+    addNews(backend, 4);
+    await open();
+
+    const home = page.getByTestId('home-content');
+    await expect(home.getByRole('heading', { level: 2 })).toHaveText([
+      'Uudet sisällöt',
+      'Suositut sisällöt',
+      'Ajankohtaista',
+      'Kirjaudu Ohjaajan osioon',
+    ]);
+    const feed = page.getByTestId('news-feed');
+    await expect(feed.getByRole('heading', { level: 3 })).toHaveText(['Uutinen 1', 'Uutinen 2', 'Uutinen 3']);
+    await expect(feed.getByRole('listitem').first()).toContainText('4.12.2026');
+
+    await feed.getByRole('link', { name: 'Katso kaikki ajankohtaiset' }).click();
+    await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista');
+  });
+
+  test('shows the news beside the favorites card for a signed-in user', async ({ page, open, backend }) => {
+    backend.signIn();
+    addNews(backend, 1);
+    await open();
+
+    await expect(page.getByTestId('home-content').getByRole('heading', { level: 2 }).first()).toHaveText(
+      'Suositut sisällöt',
+    );
+    const feed = page.getByTestId('news-feed');
+    await expect(feed.getByRole('heading', { level: 2 })).toHaveText(['Ajankohtaista', 'Suosikit']);
+    await expect(page.getByTestId('home-content').getByRole('heading', { level: 2 }).nth(3)).toHaveText(
+      'Uudet sisällöt',
+    );
+  });
+
+  test('is not shown without news', async ({ page, open, backend }) => {
+    backend.features.NEWS = true;
+    await open();
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Kirjaudu Ohjaajan osioon' })).toBeVisible();
+    await expect(page.getByTestId('news-feed')).toBeHidden();
+  });
+
+  test('is not shown while the NEWS feature is off', async ({ page, open, backend }) => {
+    addNews(backend, 1);
+    backend.features.NEWS = false;
+    await open();
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Kirjaudu Ohjaajan osioon' })).toBeVisible();
+    await expect(page.getByTestId('news-feed')).toBeHidden();
+  });
+});

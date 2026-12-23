@@ -5,10 +5,14 @@ import { getBestMatchingArticles } from '@/api/kiinnostukset';
 import { components } from '@/api/schema';
 import i18n, { LangCode } from '@/i18n/config';
 import { getArticlesByErcs, getNewestContent } from '@/services/cms-article-api';
+import { getNews } from '@/services/cms-news-api';
 import { getNavigationTreeItems } from '@/services/navigation-loader';
 import { type StructuredContent } from '@/types/cms-content';
 import { deferred } from '@/utils/deferred';
 import { getExcludedCategoryIds } from '@/utils/navigation';
+import { getNewsListingPath } from '@/utils/navigation-paths';
+
+const NEWS_COUNT = 3;
 
 const loader = (({ context }) => {
   const isLoggedIn = !!context;
@@ -38,7 +42,11 @@ const loader = (({ context }) => {
   );
   const bestMatchingContent = deferred(isLoggedIn ? getBestMatchingArticles() : Promise.resolve([]));
 
-  return { newestContent, mostViewedContent, bestMatchingContent, isLoggedIn };
+  const news = getNewsListingPath(language)
+    ? deferred(getNews(1, NEWS_COUNT, language).then(({ items }) => items))
+    : null;
+
+  return { newestContent, mostViewedContent, bestMatchingContent, news, isLoggedIn };
 }) satisfies LoaderFunction<components['schemas']['OhjaajaCsrfDto'] | null>;
 
 export type LoaderData = Awaited<ReturnType<typeof loader>>;
