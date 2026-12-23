@@ -11,6 +11,7 @@ import heroSrc4 from '@/../assets/ohjaaja-hero-4.jpg?preset=hero';
 import { DeferredArticleCarousel } from '@/components/ArticleCarousel/ArticleCarousel';
 import { FeatureCard } from '@/components/FeatureCard/FeatureCard';
 import { LoginBanner } from '@/components/LoginBanner/LoginBanner';
+import { NewsFeed } from '@/components/NewsFeed/NewsFeed';
 import { RecentlyWatchedContent } from '@/components/RecentlyWatchedContent/RecentlyWatchedContent';
 import { SuggestNewContent } from '@/components/SuggestNewContent/SuggestNewContent';
 import { LangCode } from '@/i18n/config';
@@ -31,10 +32,28 @@ const Home = () => {
     newestContent,
     mostViewedContent,
     bestMatchingContent,
+    news,
     isLoggedIn: loaderIsLoggedIn,
   } = useLoaderData<LoaderData>();
   const user = useOhjaajaProfile();
   const isLoggedIn = !!user;
+
+  const popularContent = (
+    <DeferredArticleCarousel
+      title={t('home.popular-content')}
+      isLoggedIn={isLoggedIn}
+      articles={mostViewedContent}
+      testId="popular-content"
+    />
+  );
+  const newContent = (
+    <DeferredArticleCarousel
+      title={t('home.new-content')}
+      isLoggedIn={isLoggedIn}
+      articles={newestContent}
+      testId="new-content"
+    />
+  );
 
   const firstCardRef = React.useRef<HTMLDivElement>(null);
 
@@ -127,64 +146,65 @@ const Home = () => {
         className="mx-auto grid max-w-[1140px] grid-cols-3 gap-8 px-5 pb-7 sm:px-6 md:pb-[40px] lg:pb-[75px]"
         data-testid="home-content"
       >
-        <DeferredArticleCarousel
-          title={t('home.popular-content')}
-          isLoggedIn={isLoggedIn}
-          articles={mostViewedContent}
-          testId="popular-content"
-        />
-        {isLoggedIn && (
-          <div className="col-span-3 lg:col-span-2">
-            <FeatureCard
-              linkComponent={getLinkTo(`/${language}/${t('slugs.profile.index')}/${t('slugs.profile.favorites')}`)}
-              level="h2"
-              title={t('home.favorites')}
-              content={t('home.favorites-content')}
-              buttonText={t('home.favorites-button-label')}
-              backgroundColor="var(--ds-color-primary-2-dark)"
-              testId="home-favorites"
-            />
-          </div>
-        )}
-
-        <DeferredArticleCarousel
-          title={t('home.new-content')}
-          isLoggedIn={isLoggedIn}
-          articles={newestContent}
-          testId="new-content"
-        />
-        {/* The content is loaded only if the loader's session was logged in, and it is personal */}
-        {loaderIsLoggedIn && isLoggedIn && (
-          <DeferredArticleCarousel
-            title={t('home.best-matching')}
-            isLoggedIn={isLoggedIn}
-            articles={bestMatchingContent}
-            testId="best-matching-content"
-            emptyContent={
-              <div className="col-span-3 lg:col-span-2">
-                <FeatureCard
-                  linkComponent={getLinkTo(`/${language}/${t('slugs.profile.index')}/${t('slugs.profile.details')}`)}
-                  level="h2"
-                  title={t('want-to-see-interesting-content-title')}
-                  content={t('want-to-see-interesting-content-content')}
-                  buttonText={t('want-to-see-interesting-content-button')}
-                  backgroundColor="var(--ds-color-primary-2-dark)"
-                  testId="home-interesting-content"
-                />
-              </div>
-            }
-          />
-        )}
-
         {isLoggedIn ? (
-          <div className="col-span-3 grid grid-cols-3 gap-x-6 xl:gap-x-7">
-            <RecentlyWatchedContent />
-            <div className="col-span-3 content-end lg:col-span-1">
-              <SuggestNewContent />
+          <>
+            {popularContent}
+            <NewsFeed
+              news={news}
+              renderCard={(className) => (
+                <div className={className}>
+                  <FeatureCard
+                    linkComponent={getLinkTo(
+                      `/${language}/${t('slugs.profile.index')}/${t('slugs.profile.favorites')}`,
+                    )}
+                    level="h2"
+                    title={t('home.favorites')}
+                    content={t('home.favorites-content')}
+                    buttonText={t('home.favorites-button-label')}
+                    backgroundColor="var(--ds-color-primary-2-dark)"
+                    testId="home-favorites"
+                  />
+                </div>
+              )}
+            />
+            {newContent}
+            {/* The content is loaded only if the loader's session was logged in, and it is personal */}
+            {loaderIsLoggedIn && (
+              <DeferredArticleCarousel
+                title={t('home.best-matching')}
+                isLoggedIn={isLoggedIn}
+                articles={bestMatchingContent}
+                testId="best-matching-content"
+                emptyContent={
+                  <div className="col-span-3 lg:col-span-2">
+                    <FeatureCard
+                      linkComponent={getLinkTo(
+                        `/${language}/${t('slugs.profile.index')}/${t('slugs.profile.details')}`,
+                      )}
+                      level="h2"
+                      title={t('want-to-see-interesting-content-title')}
+                      content={t('want-to-see-interesting-content-content')}
+                      buttonText={t('want-to-see-interesting-content-button')}
+                      backgroundColor="var(--ds-color-primary-2-dark)"
+                      testId="home-interesting-content"
+                    />
+                  </div>
+                }
+              />
+            )}
+            <div className="col-span-3 grid grid-cols-3 gap-x-6 xl:gap-x-7">
+              <RecentlyWatchedContent />
+              <div className="col-span-3 content-end lg:col-span-1">
+                <SuggestNewContent />
+              </div>
             </div>
-          </div>
+          </>
         ) : (
-          <LoginBanner />
+          <>
+            {newContent}
+            {popularContent}
+            <NewsFeed news={news} renderCard={(className) => <LoginBanner className={className} />} />
+          </>
         )}
       </div>
     </main>
