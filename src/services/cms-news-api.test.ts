@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getNews, getNewsByErc, getNewsBySlug } from './cms-news-api';
+import { getNews, getNewsByErc, getNewsByErcs, getNewsBySlug } from './cms-news-api';
 
 const mockFetch = vi.fn();
 globalThis.fetch = mockFetch;
@@ -59,6 +59,35 @@ describe('CMS news API', () => {
     it('rejects when the CMS fails', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 500, statusText: 'Internal Server Error' });
       await expect(getNewsBySlug('ny-tjanst', 'sv')).rejects.toThrow('CMS API error: Internal Server Error');
+    });
+  });
+
+  describe('getNewsByErcs', () => {
+    it('fetches the news with the ERCs in the language', async () => {
+      respond({ items: [news], page: 1, pageSize: 1, totalCount: 1, lastPage: 1 });
+
+      expect(await getNewsByErcs(['news-erc', 'article-erc'], 'sv')).toEqual([news]);
+
+      expect(fetchedUrl().searchParams.get('erc')).toBe('news-erc,article-erc');
+      expect(mockFetch.mock.calls[0][1].headers['Accept-Language']).toBe('sv-SE');
+    });
+
+    it('fetches more than 100 ERCs in batches', async () => {
+      respond({ items: [news], page: 1, pageSize: 1, totalCount: 1, lastPage: 1 });
+      const ercs = Array.from({ length: 101 }, (_, index) => (index === 100 ? 'news-erc' : `erc-${index}`));
+
+      await getNewsByErcs(ercs, 'fi');
+
+      const batches = mockFetch.mock.calls.map(([url]) =>
+        new URL(url, 'http://localhost').searchParams.get('erc')!.split(','),
+      );
+      expect(batches.map((batch) => batch.length)).toEqual([100, 1]);
+      expect(batches[1]).toEqual(['news-erc']);
+    });
+
+    it('fetches nothing without ERCs', async () => {
+      expect(await getNewsByErcs([], 'fi')).toEqual([]);
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 

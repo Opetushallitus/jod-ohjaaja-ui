@@ -6,11 +6,13 @@ import { useMediaQueries } from '@jod/design-system';
 
 import { CategoryList, EmptyStateWithCategoryLinks, MainLayout, SortMenu } from '@/components';
 import { ProfileNavigation } from '@/components/MainLayout/ProfileNavigation';
+import { NewsGroup } from '@/components/NewsGroup/NewsGroup';
 import { SuggestNewContent } from '@/components/SuggestNewContent/SuggestNewContent';
-import { getArticlesByErcs } from '@/services/cms-article-api';
+import { getArticlesAndNewsByErcs } from '@/routes/Profile/getArticlesAndNewsByErcs';
 import { getNavigationTreeItems } from '@/services/navigation-loader';
 import { useIsLoggedIn } from '@/stores/useSessionManagerStore';
 import { StructuredContent } from '@/types/cms-content';
+import { type News } from '@/types/cms-news';
 import { isSort, Sort } from '@/types/sort';
 import { groupArticlesByCategory, sortKommenttiArticles } from '@/utils/cms';
 
@@ -24,6 +26,7 @@ const Comments = () => {
 
   const { lg } = useMediaQueries();
   const [articlesByCategory, setArticlesByCategory] = React.useState<Record<string, StructuredContent[]> | null>(null);
+  const [news, setNews] = React.useState<News[]>([]);
   const isLoggedIn = useIsLoggedIn();
 
   const { omatKommentit } = useLoaderData<LoaderData>();
@@ -41,17 +44,16 @@ const Comments = () => {
     const navigationTreeItems = getNavigationTreeItems().filter((item) => item.lng === language);
 
     const fetchArticles = async () => {
-      const fetchedArticles = await getArticlesByErcs(omatKommentit.map((kommentti) => kommentti.artikkeliErc));
-      if (fetchedArticles.items.length === 0) {
-        setArticlesByCategory(null);
-      } else {
-        setArticlesByCategory(groupArticlesByCategory(fetchedArticles.items, navigationTreeItems));
-      }
+      const ercs = omatKommentit.map((kommentti) => kommentti.artikkeliErc);
+      const { articles, news: fetchedNews } = await getArticlesAndNewsByErcs(ercs, language);
+      setArticlesByCategory(articles.length === 0 ? null : groupArticlesByCategory(articles, navigationTreeItems));
+      setNews(fetchedNews);
     };
     if (omatKommentit.length > 0) {
       void fetchArticles();
     } else {
       setArticlesByCategory(null);
+      setNews([]);
     }
   }, [omatKommentit, language]);
 
@@ -70,6 +72,7 @@ const Comments = () => {
   };
 
   const visibleArticlesByCategory = getSortedArticles();
+  const visibleNews = sortKommenttiArticles([...news], sort, omatKommentit);
 
   return (
     <MainLayout navChildren={<ProfileNavigation />} asideChildren={lg && <SuggestNewContent />}>
@@ -98,15 +101,18 @@ const Comments = () => {
         )}
         <div data-testid="comments-content">
           {omatKommentit.length > 0 ? (
-            Object.entries(visibleArticlesByCategory).map(([category, articles]) => (
-              <CategoryList
-                key={category}
-                category={category}
-                articles={articles}
-                isLoggedIn={isLoggedIn}
-                testId={`comments-category-${category}`}
-              />
-            ))
+            <>
+              <NewsGroup news={visibleNews} testId="comments" />
+              {Object.entries(visibleArticlesByCategory).map(([category, articles]) => (
+                <CategoryList
+                  key={category}
+                  category={category}
+                  articles={articles}
+                  isLoggedIn={isLoggedIn}
+                  testId={`comments-category-${category}`}
+                />
+              ))}
+            </>
           ) : (
             <EmptyStateWithCategoryLinks emptyStateText={t('profile.comments.no-comments')} testIdPrefix="comments" />
           )}
