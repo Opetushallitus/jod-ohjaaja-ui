@@ -5,11 +5,10 @@ import { getNews } from '@/services/cms-news-api';
 import getNewsListingLoader, { NEWS_PAGE_SIZE } from './loader';
 
 vi.mock('@/services/cms-news-api', () => ({ getNews: vi.fn() }));
-vi.mock('@/utils/navigation-paths', () => ({ getNewsListingPath: () => '/fi/ajankohtaista' }));
 
-const load = (query: string) =>
+const load = (query: string, path = '/ohjaaja/fi/ajankohtaista') =>
   getNewsListingLoader({ title: 'Ajankohtaista', description: '<p>Kuvaus</p>', lng: 'fi' })({
-    request: new Request(`https://example.test/ohjaaja/fi/ajankohtaista${query}`),
+    request: new Request(`https://example.test${path}${query}`),
   });
 
 describe('news listing loader', () => {
@@ -42,8 +41,8 @@ describe('news listing loader', () => {
   });
 
   it.each([
-    [3, '/fi/ajankohtaista?p=3'],
-    [1, '/fi/ajankohtaista'],
+    [3, 'https://example.test/ohjaaja/fi/toinen?p=3'],
+    [1, 'https://example.test/ohjaaja/fi/toinen'],
   ])('redirects a page past the last one to the last page: %i', async (lastPage, location) => {
     vi.mocked(getNews).mockResolvedValue({
       items: [],
@@ -53,7 +52,8 @@ describe('news listing loader', () => {
       totalCount: lastPage * NEWS_PAGE_SIZE,
     });
 
-    const response = await load('?p=5').catch((error: unknown) => error);
+    // Another news listing than the one the CMS manages stays on its own URL
+    const response = await load('?p=5', '/ohjaaja/fi/toinen').catch((error: unknown) => error);
 
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).headers.get('Location')).toBe(location);
