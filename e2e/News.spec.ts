@@ -1,40 +1,70 @@
-import type { StructuredContent } from '../src/types/cms-content';
-import { navigation, type FakeBackend } from './backend';
+import type { ContentField, StructuredContent } from '../src/types/cms-content';
+import { type FakeBackend, type FakeNews, navigation } from './backend';
 import { expect, expectBreadcrumb, test } from './fixtures';
 
 const NEWS_STRUCTURE_ID = navigation.contentStructures['jod-ohjaaja-cms-news']!;
 
-/** News published on consecutive days, the newest first: "Uutinen 1" on 12.12.2026, "Uutinen 12" on 1.12.2026. */
-const createNews = (count: number): StructuredContent[] =>
+const field = (fieldReference: string, data: string, nestedContentFields: ContentField[] = []): ContentField => ({
+  fieldReference,
+  contentFieldValue: { data },
+  dataType: 'string',
+  label: fieldReference,
+  name: fieldReference,
+  nestedContentFields,
+  repeatable: false,
+});
+
+interface TestNews {
+  /** The news item in the news API of the CMS, with its URLs. */
+  news: FakeNews;
+  /** The content of the news item in headless delivery. */
+  content: StructuredContent;
+}
+
+/**
+ * News published on consecutive days, the newest first: "Uutinen 1" on 12.12.2026, "Uutinen 12" on 1.12.2026. They are
+ * in Finnish only, with an ingress, a body and a link to more information.
+ */
+const createNews = (count: number): TestNews[] =>
   Array.from({ length: count }, (_, index) => {
+    const id = 90000 + index;
+    const title = `Uutinen ${index + 1}`;
+    const ingress = `Uutisen ${index + 1} tiivistelmä`;
+    const externalReferenceCode = `e2e-news-${index + 1}`;
     const datePublished = new Date(Date.UTC(2026, 11, count - index, 9)).toISOString();
     return {
-      id: 90000 + index,
-      title: `Uutinen ${index + 1}`,
-      contentStructureId: NEWS_STRUCTURE_ID,
-      externalReferenceCode: `e2e-news-${index + 1}`,
-      dateCreated: datePublished,
-      dateModified: datePublished,
-      datePublished,
-      contentFields: [
-        {
-          fieldReference: 'ingress',
-          contentFieldValue: { data: `Uutisen ${index + 1} tiivistelmä` },
-          dataType: 'string',
-          label: 'Tiivistelmä',
-          name: 'ingress',
-          nestedContentFields: [],
-          repeatable: false,
-        },
-      ],
+      news: {
+        id,
+        externalReferenceCode,
+        datePublished,
+        titles: { 'fi-FI': title },
+        ingress,
+        slug_i18n: { 'fi-FI': `uutinen-${index + 1}` },
+      },
+      content: {
+        id,
+        title,
+        contentStructureId: NEWS_STRUCTURE_ID,
+        externalReferenceCode,
+        dateCreated: datePublished,
+        dateModified: datePublished,
+        datePublished,
+        availableLanguages: ['fi-FI'],
+        contentFields: [
+          field('ingress', ingress),
+          field('content', `<p>Uutisen ${index + 1} sisältö.</p>`),
+          field('link', '', [field('linktext', 'Lue lisää'), field('linkurl', 'https://example.com/lisaa')]),
+        ],
+      },
     };
   });
 
 const addNews = (backend: FakeBackend, count: number) => {
   backend.features.NEWS = true;
-  const news = createNews(count);
-  backend.articles.push(...news);
-  return news;
+  const items = createNews(count);
+  backend.news.push(...items.map(({ news }) => news));
+  backend.articles.push(...items.map(({ content }) => content));
+  return items;
 };
 
 test('news listing is not in the menu or the routes when the NEWS feature is off', async ({ page, open }) => {
@@ -67,18 +97,6 @@ test('news listing opens from the menu and lists the news newest first', async (
   await expectBreadcrumb(page, isMobile, ['Ohjaajan osio', 'Ajankohtaista']);
 });
 
-test('an updated news item keeps its place in the news listing', async ({ open, page, backend }) => {
-  const news = addNews(backend, 3);
-  news[2].dateModified = new Date(Date.UTC(2026, 11, 14)).toISOString();
-  await open('ajankohtaista');
-
-  await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
-    'Uutinen 1',
-    'Uutinen 2',
-    'Uutinen 3',
-  ]);
-});
-
 test('news listing is paginated', async ({ page, open, backend }) => {
   addNews(backend, 12);
   await open('ajankohtaista');
@@ -93,15 +111,238 @@ test('news listing is paginated', async ({ page, open, backend }) => {
   await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Uutinen 11', 'Uutinen 12']);
 });
 
-test('news listing works in the other languages', async ({ page, isMobile, open, backend }) => {
-  addNews(backend, 1);
+test('news listing lists the news that have a URL in its language', async ({ page, isMobile, open, backend }) => {
+  const [{ news }] = addNews(backend, 2);
+  news.titles['sv-SE'] = 'Ny tjänst';
+  news.slug_i18n['sv-SE'] = 'ny-tjanst';
 
   await open('aktuellt', 'sv');
-  await expect(page.getByRole('heading', { level: 1, name: 'Aktuellt' })).toBeVisible();
-  await expect(page.getByRole('main').getByText('1 meddelande')).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1, name: 'Aktuellt' })).toBeVisible();
+  await expect(main.getByText('1 meddelande')).toBeVisible();
+  await main.getByRole('link', { name: 'Ny tjänst' }).click();
+  await expect(page).toHaveURL('/ohjaaja/sv/aktuellt/ny-tjanst');
+  await expect(page.getByRole('heading', { level: 1, name: 'Ny tjänst' })).toBeVisible();
 
   await open('news', 'en');
   await expect(page.getByRole('heading', { level: 1, name: 'News' })).toBeVisible();
-  await expect(page.getByRole('main').getByText('1 announcement')).toBeVisible();
+  await expect(page.getByRole('main').getByText('No announcements')).toBeVisible();
   await expectBreadcrumb(page, isMobile, ['Guidance practitioner section', 'News'], 'Trail of breadcrumbs');
+});
+
+test.describe('news page', () => {
+  test('opens from the news listing and shows the news item', async ({ page, isMobile, open, backend }) => {
+    const [, { content }] = addNews(backend, 2);
+    // A news item may be written before it is published: the page shows when it was published.
+    content.dateCreated = new Date(Date.UTC(2026, 10, 20, 9)).toISOString();
+    await open('ajankohtaista');
+
+    await page.getByRole('main').getByRole('link', { name: 'Uutinen 2' }).click();
+
+    await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista/uutinen-2');
+    await expect(page).toHaveTitle('Uutinen 2');
+    const news = page.getByTestId('content-details');
+    await expect(news.getByRole('heading', { level: 1, name: 'Uutinen 2' })).toBeVisible();
+    await expect(news.getByTestId('content-created')).toHaveText(/Luotu:\s*1\.12\.2026$/);
+    await expect(news.getByTestId('content-body')).toHaveText('Uutisen 2 sisältö.');
+    // The ingress is shown in the listing and in the description of the page, not on the page itself.
+    await expect(news).not.toContainText('Uutisen 2 tiivistelmä');
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'Uutisen 2 tiivistelmä');
+    await expect(news.getByRole('heading', { name: 'Lisätietoja' })).toBeVisible();
+    await expect(news.getByRole('link', { name: /^Lue lisää/ })).toHaveAttribute('href', 'https://example.com/lisaa');
+    await expect(news.getByRole('button', { name: 'Tallenna suosikiksi' })).toBeVisible();
+    await expect(news.getByRole('button', { name: 'Jaa' })).toBeVisible();
+    await expect(news.getByRole('button', { name: 'Tulosta' })).toHaveCount(0);
+    if (!isMobile) {
+      // Without an image the actions are on the right of the dates.
+      const dates = (await news.getByTestId('content-created').boundingBox())!;
+      const favorite = (await news.getByTestId('action-favorite').boundingBox())!;
+      expect(favorite.x).toBeGreaterThan(dates.x + dates.width);
+      expect(Math.abs(favorite.y - dates.y)).toBeLessThan(dates.height);
+    }
+    await expectBreadcrumb(page, isMobile, ['Ohjaajan osio', 'Ajankohtaista', 'Uutinen 2']);
+
+    await news.getByRole('link', { name: 'Ajankohtaista' }).click();
+    await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista');
+  });
+
+  test('records the view of the news item', async ({ page, open, backend }) => {
+    const [{ news }] = addNews(backend, 1);
+    backend.signIn();
+
+    await open('ajankohtaista/uutinen-1');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Uutinen 1' })).toBeVisible();
+    await expect.poll(() => backend.viewedArticleErcs).toEqual([news.externalReferenceCode]);
+  });
+
+  test('prints the news item without the actions', async ({ page, open, backend }) => {
+    addNews(backend, 1);
+    await open('ajankohtaista/uutinen-1');
+    const news = page.getByTestId('content-details');
+    await expect(news.getByRole('heading', { level: 1, name: 'Uutinen 1' })).toBeVisible();
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(news.getByTestId('content-body')).toBeVisible();
+    await expect(news.getByTestId('content-actions')).toBeHidden();
+    await expect(news.getByTestId('news-article-listing-link')).toBeHidden();
+  });
+
+  test('changes the language to the translation, or to the news listing without one', async ({
+    page,
+    open,
+    backend,
+  }) => {
+    const [{ news }] = addNews(backend, 1);
+    news.titles = { 'fi-FI': 'Uusi palvelu', 'sv-SE': 'Ny tjänst' };
+    news.slug_i18n = { 'fi-FI': 'uusi-palvelu', 'sv-SE': 'ny-tjanst' };
+    await open('ajankohtaista/uusi-palvelu');
+    await expect(page.getByRole('heading', { level: 1, name: 'Uusi palvelu' })).toBeVisible();
+
+    await page.getByTestId('language-button-trigger').click();
+    await page.getByRole('link', { name: 'På svenska' }).click();
+
+    await expect(page).toHaveURL('/ohjaaja/sv/aktuellt/ny-tjanst');
+    await expect(page.getByRole('heading', { level: 1, name: 'Ny tjänst' })).toBeVisible();
+
+    await page.getByTestId('language-button-trigger').click();
+    await page.getByRole('link', { name: 'In English' }).click();
+
+    await expect(page).toHaveURL('/ohjaaja/en/news');
+    await expect(page.getByRole('heading', { level: 1, name: 'News' })).toBeVisible();
+  });
+
+  test('the link to the content by its ERC opens the news item', async ({ page, open, backend }) => {
+    const [{ news }] = addNews(backend, 1);
+
+    await open(`artikkeli/${news.externalReferenceCode}`);
+
+    await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista/uutinen-1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Uutinen 1' })).toBeVisible();
+
+    // Without a URL in the language, the link opens the news listing.
+    await open(`artikkeli/${news.externalReferenceCode}`, 'sv');
+    await expect(page).toHaveURL('/ohjaaja/sv/aktuellt');
+  });
+
+  test('an unknown news item shows the not found page', async ({ page, open, backend }) => {
+    addNews(backend, 1);
+
+    await open('ajankohtaista/tuntematon');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Hups! Sivua ei löytynyt' })).toBeVisible();
+  });
+
+  test('news page is not available when the NEWS feature is off', async ({ page, open, backend }) => {
+    const [{ news }] = addNews(backend, 1);
+    backend.features.NEWS = false;
+
+    await open('ajankohtaista/uutinen-1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Hups! Sivua ei löytynyt' })).toBeVisible();
+
+    await open(`artikkeli/${news.externalReferenceCode}`);
+    await expect(page).toHaveURL('/ohjaaja/fi');
+  });
+
+  test('the news stay under the news listing of the CMS when another one is above it', async ({
+    page,
+    open,
+    backend,
+  }) => {
+    addNews(backend, 1);
+    const [newsListing] = backend.navigation.navigationItems;
+    backend.navigation.navigationItems.unshift({
+      ...structuredClone(newsListing),
+      id: 42501,
+      externalReferenceCode: 'e2e-another-news-listing',
+      name: 'Toinen',
+      name_i18n: { 'fi-FI': 'Toinen', 'en-US': 'Another', 'sv-SE': 'Annan' },
+      slug: 'toinen',
+      slug_i18n: { 'fi-FI': 'toinen', 'en-US': 'another', 'sv-SE': 'annan' },
+    });
+
+    await open('ajankohtaista/uutinen-1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Uutinen 1' })).toBeVisible();
+
+    await open('toinen');
+    await expect(page.getByRole('heading', { level: 1, name: 'Toinen' })).toBeVisible();
+  });
+
+  test('navigation items under the news listing keep their pages', async ({ page, open, backend }) => {
+    addNews(backend, 1);
+    const [newsListing, categoryListing] = backend.navigation.navigationItems;
+    newsListing.children.push({
+      ...structuredClone(categoryListing),
+      id: 42502,
+      name: 'Arkisto',
+      name_i18n: { 'fi-FI': 'Arkisto', 'en-US': 'Archive', 'sv-SE': 'Arkiv' },
+      slug: 'arkisto',
+      slug_i18n: { 'fi-FI': 'arkisto', 'en-US': 'archive', 'sv-SE': 'arkiv' },
+      children: [],
+    });
+
+    await open('ajankohtaista/arkisto');
+    await expect(page.getByRole('heading', { level: 1, name: 'Arkisto' })).toBeVisible();
+
+    await open('ajankohtaista/uutinen-1');
+    await expect(page.getByRole('heading', { level: 1, name: 'Uutinen 1' })).toBeVisible();
+  });
+});
+
+test.describe('home page news', () => {
+  test('shows the three newest news beside the login card and links to the news listing', async ({
+    page,
+    open,
+    backend,
+  }) => {
+    addNews(backend, 4);
+    await open();
+
+    const home = page.getByTestId('home-content');
+    await expect(home.getByRole('heading', { level: 2 })).toHaveText([
+      'Uudet sisällöt',
+      'Suositut sisällöt',
+      'Ajankohtaista',
+      'Kirjaudu Ohjaajan osioon',
+    ]);
+    const feed = page.getByTestId('news-feed');
+    await expect(feed.getByRole('heading', { level: 3 })).toHaveText(['Uutinen 1', 'Uutinen 2', 'Uutinen 3']);
+    await expect(feed.getByRole('listitem').first()).toContainText('4.12.2026');
+
+    await feed.getByRole('link', { name: 'Katso kaikki ajankohtaiset' }).click();
+    await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista');
+  });
+
+  test('shows the news beside the favorites card for a signed-in user', async ({ page, open, backend }) => {
+    backend.signIn();
+    addNews(backend, 1);
+    await open();
+
+    await expect(page.getByTestId('home-content').getByRole('heading', { level: 2 }).first()).toHaveText(
+      'Suositut sisällöt',
+    );
+    const feed = page.getByTestId('news-feed');
+    await expect(feed.getByRole('heading', { level: 2 })).toHaveText(['Ajankohtaista', 'Suosikit']);
+    await expect(page.getByTestId('home-content').getByRole('heading', { level: 2 }).nth(3)).toHaveText(
+      'Uudet sisällöt',
+    );
+  });
+
+  test('is not shown without news', async ({ page, open, backend }) => {
+    backend.features.NEWS = true;
+    await open();
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Kirjaudu Ohjaajan osioon' })).toBeVisible();
+    await expect(page.getByTestId('news-feed')).toBeHidden();
+  });
+
+  test('is not shown while the NEWS feature is off', async ({ page, open, backend }) => {
+    addNews(backend, 1);
+    backend.features.NEWS = false;
+    await open();
+
+    await expect(page.getByRole('heading', { level: 2, name: 'Kirjaudu Ohjaajan osioon' })).toBeVisible();
+    await expect(page.getByTestId('news-feed')).toBeHidden();
+  });
 });

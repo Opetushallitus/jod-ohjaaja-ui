@@ -4,13 +4,13 @@ import { getLinkTo } from '@/utils/routeUtils';
 
 import { FeatureCard } from '../FeatureCard/FeatureCard';
 
-export const LoginBanner = () => {
+export const LoginBanner = ({ className = 'col-span-3 lg:col-span-2' }: { className?: string }) => {
   const {
     t,
     i18n: { language },
   } = useTranslation();
   return (
-    <div className="col-span-3 lg:col-span-2">
+    <div className={className}>
       <FeatureCard
         linkComponent={getLinkTo(`/${language}/${t('slugs.profile.login')}`)}
         buttonText={t('log-in-to-the-service-button')}

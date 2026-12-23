@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { LangCode } from '@/i18n/config';
-import { getNavigationTreeItems } from '@/services/navigation-loader';
+import { getContentStructureId, getNavigationTreeItems } from '@/services/navigation-loader';
 import { NavigationItemType, NavigationTreeItem } from '@/types/cms-navigation';
 
 import {
@@ -11,11 +11,17 @@ import {
   getItemPath,
   getMainCategory,
   getMainCategoryPath,
+  getNewsListing,
+  getNewsListingPath,
+  getNewsPath,
 } from './navigation-paths';
 
 vi.mock('@/services/navigation-loader', () => ({
   getNavigationTreeItems: vi.fn(),
+  getContentStructureId: vi.fn(),
 }));
+
+const NEWS_STRUCTURE_ID = 31890;
 
 const createBaseNavigationTreeItem = (
   title: string,
@@ -75,6 +81,9 @@ const mockTreeNavigationTreeItems = [
   ),
 ];
 
+const newsListing = (lng: LangCode, path: string) =>
+  createBaseNavigationTreeItem('Ajankohtaista', 'ajankohtaista', path, 'NewsListing', 0, 0, lng);
+
 describe('Navigation Paths Utils', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -101,6 +110,55 @@ describe('Navigation Paths Utils', () => {
     it('should return only the language for content that is not in the navigation', () => {
       (getNavigationTreeItems as Mock).mockReturnValue(mockTreeNavigationTreeItems);
       expect(getContentPath({ id: 5 }, 'fi')).toBe('/fi/');
+    });
+
+    it('links a news item outside the navigation by its ERC', () => {
+      (getNavigationTreeItems as Mock).mockReturnValue([newsListing('sv', 'aktuellt')]);
+      vi.mocked(getContentStructureId).mockReturnValue(NEWS_STRUCTURE_ID);
+      expect(
+        getContentPath({ id: 5, externalReferenceCode: 'news-erc', contentStructureId: NEWS_STRUCTURE_ID }, 'sv'),
+      ).toBe('/sv/artikkeli/news-erc');
+    });
+
+    it('links a news item in the navigation by its path in the navigation', () => {
+      (getNavigationTreeItems as Mock).mockReturnValue(mockTreeNavigationTreeItems);
+      vi.mocked(getContentStructureId).mockReturnValue(NEWS_STRUCTURE_ID);
+      expect(
+        getContentPath({ id: 2, externalReferenceCode: 'article-2', contentStructureId: NEWS_STRUCTURE_ID }, 'en'),
+      ).toBe('/en/en-category-1/en-article-2');
+    });
+  });
+
+  describe('news paths', () => {
+    it('finds the news listing in its language, also under another item', () => {
+      const parent = createBaseNavigationTreeItem('Parent', 'parent', 'vanhempi', 'CategoryMain', 1, 0, 'fi');
+      parent.children = [newsListing('fi', 'ajankohtaista')];
+      (getNavigationTreeItems as Mock).mockReturnValue([
+        ...mockTreeNavigationTreeItems,
+        parent,
+        newsListing('sv', 'aktuellt'),
+      ]);
+      expect(getNewsListingPath('fi')).toBe('/fi/vanhempi/ajankohtaista');
+      expect(getNewsListingPath('sv')).toBe('/sv/aktuellt');
+      expect(getNewsListingPath('en')).toBeNull();
+    });
+
+    it('puts the news under the first news listing when none is the one of the CMS', () => {
+      const parent = createBaseNavigationTreeItem('Parent', 'parent', 'vanhempi', 'CategoryMain', 1, 0, 'fi');
+      const first = newsListing('fi', 'ajankohtaista');
+      parent.children = [first];
+      (getNavigationTreeItems as Mock).mockReturnValue([parent, newsListing('fi', 'toinen')]);
+      expect(getNewsListing('fi')).toEqual({ item: first, path: '/fi/vanhempi/ajankohtaista' });
+    });
+
+    it('puts the news item at its slug in the language under the news listing', () => {
+      (getNavigationTreeItems as Mock).mockReturnValue([newsListing('sv', 'aktuellt')]);
+      const slug_i18n = { 'fi-FI': 'uusi-palvelu', 'sv-SE': 'ny-tjanst' };
+      expect(getNewsPath({ slug_i18n }, 'sv')).toBe('/sv/aktuellt/ny-tjanst');
+      // No news listing in Finnish
+      expect(getNewsPath({ slug_i18n }, 'fi')).toBeNull();
+      // No URL in English
+      expect(getNewsPath({ slug_i18n }, 'en')).toBeNull();
     });
   });
   describe('getItemPath', () => {

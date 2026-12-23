@@ -4,28 +4,10 @@ import { useLoaderData, useNavigate } from 'react-router';
 import { EmptyState, type PageChangeDetails, Pagination } from '@jod/design-system';
 
 import { MainLayout } from '@/components';
-import { type StructuredContent } from '@/types/cms-content';
-import { getIngress } from '@/utils/cms';
+import { NewsItem } from '@/components/NewsItem/NewsItem';
 import { getRichTextClasses } from '@/utils/rich-text';
 
 import { type LoaderData } from './loader';
-
-const NewsItem = ({ news, language }: { news: StructuredContent; language: string }) => {
-  const ingress = getIngress(news);
-  return (
-    <article className="flex flex-col gap-2" data-testid={`news-listing-item-${news.id ?? ''}`}>
-      {news.datePublished && (
-        <time dateTime={news.datePublished} className="font-semibold text-body-xs text-secondary-gray">
-          {new Intl.DateTimeFormat([language], { day: 'numeric', month: 'numeric', year: 'numeric' }).format(
-            new Date(news.datePublished),
-          )}
-        </time>
-      )}
-      <h2 className="text-heading-3">{news.title}</h2>
-      {ingress && <p className="text-body-sm">{ingress}</p>}
-    </article>
-  );
-};
 
 const NewsListing = () => {
   const {
@@ -64,7 +46,12 @@ const NewsListing = () => {
               <ul className="flex flex-col rounded-md bg-white px-5 py-3" data-testid="news-listing-list">
                 {news.items.map((item) => (
                   <li key={item.id} className="border-b border-border-gray py-5 last:border-b-0">
-                    <NewsItem news={item} language={language} />
+                    <NewsItem
+                      news={item}
+                      language={language}
+                      headingLevel="h2"
+                      testId={`news-listing-item-${item.id}`}
+                    />
                   </li>
                 ))}
               </ul>
