@@ -411,6 +411,23 @@ test.describe('favorite and commented news', () => {
     await expect(page).toHaveURL('/ohjaaja/fi/ajankohtaista/uutinen-2');
   });
 
+  test('a news item can be removed from the favorites in the listing', async ({ page, open, backend }) => {
+    addNews(backend, 2);
+    backend.suosikit.push(
+      { id: 's1', artikkeliErc: 'e2e-news-1', luotu: '2026-12-11T00:00:00Z' },
+      { id: 's2', artikkeliErc: 'e2e-news-2', luotu: '2026-12-12T00:00:00Z' },
+    );
+    await open('ohjaajan-profiili/suosikit');
+
+    const items = page.getByTestId('favorites-news-group-items').getByRole('listitem');
+    await items.filter({ hasText: 'Uutinen 1' }).getByRole('button', { name: 'Poista suosikeista' }).click();
+
+    await expect(page.getByText('Suosikki poistettu.')).toBeVisible();
+    await expect(items.getByRole('heading', { level: 3 })).toHaveText(['Uutinen 2']);
+    await expect(page.getByRole('heading', { level: 2, name: 'Ajankohtaista (1)' })).toBeVisible();
+    expect(backend.suosikit.map(({ artikkeliErc }) => artikkeliErc)).toEqual(['e2e-news-2']);
+  });
+
   test('a commented news item is in the own comments under the news listing', async ({ page, open, backend }) => {
     addNews(backend, 1);
     await open('ajankohtaista/uutinen-1');

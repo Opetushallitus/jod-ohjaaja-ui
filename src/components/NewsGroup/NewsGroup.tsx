@@ -10,10 +10,11 @@ import { getNewsListing } from '@/utils/navigation-paths';
 interface NewsGroupProps {
   news: News[];
   testId?: string;
+  onRemoveFavorite?: (news: News) => void;
 }
 
 /** The news among the favorites or the commented content, under the title of the news listing like a category. */
-export const NewsGroup = ({ news, testId }: NewsGroupProps) => {
+export const NewsGroup = ({ news, testId, onRemoveFavorite }: NewsGroupProps) => {
   const {
     t,
     i18n: { language },
@@ -34,8 +35,16 @@ export const NewsGroup = ({ news, testId }: NewsGroupProps) => {
       </h2>
       <ul className="flex flex-col rounded-md bg-white px-5 py-3" data-testid={getTestId('news-group-items')}>
         {news.slice(0, visibleCount).map((item) => (
-          <li key={item.id} className="border-b border-border-gray py-5 last:border-b-0">
-            <NewsItem news={item} language={language} headingLevel="h3" />
+          <li
+            key={item.id}
+            className="border-b border-border-gray py-5 last:border-b-0 first:[&_button]:-translate-y-3"
+          >
+            <NewsItem
+              news={item}
+              language={language}
+              headingLevel="h3"
+              onRemoveFavorite={onRemoveFavorite && (() => onRemoveFavorite(item))}
+            />
           </li>
         ))}
       </ul>
