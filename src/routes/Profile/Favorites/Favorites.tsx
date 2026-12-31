@@ -33,7 +33,7 @@ const Favorites = () => {
   const isLoggedIn = useIsLoggedIn();
 
   const [sort, setSort] = React.useState<Sort>('a-z');
-  const suosikit = useSuosikitStore(useShallow((state) => state.suosikit));
+  const [suosikit, toggleSuosikki] = useSuosikitStore(useShallow((state) => [state.suosikit, state.toggleSuosikki]));
 
   const sortOptions = [
     { label: t('profile.favorites.sort.a-z'), value: 'a-z' },
@@ -93,9 +93,13 @@ const Favorites = () => {
   };
 
   const visibleArticlesByCategory = getFilteredAndSortedArticles();
+  // A removed news item is hidden right away, as another click before the refetch would add it back
+  const favoriteNews = news.filter((item) =>
+    suosikit.some((suosikki) => suosikki.artikkeliErc === item.externalReferenceCode),
+  );
   // The news have no tags, so they are left out while filtering by tags
   const visibleNews =
-    selectedTagIds.length === 0 ? sortSuosikkiArticles([...news], sort, suosikit, (item) => item.datePublished) : [];
+    selectedTagIds.length === 0 ? sortSuosikkiArticles(favoriteNews, sort, suosikit, (item) => item.datePublished) : [];
 
   const tags = visibleArticlesByCategory
     ? Object.entries(visibleArticlesByCategory)
@@ -182,7 +186,11 @@ const Favorites = () => {
         <div data-testid="favorites-content">
           {suosikit.length > 0 ? (
             <>
-              <NewsGroup news={visibleNews} testId="favorites" />
+              <NewsGroup
+                news={visibleNews}
+                testId="favorites"
+                onRemoveFavorite={(item) => void toggleSuosikki(item.externalReferenceCode)}
+              />
               {Object.entries(visibleArticlesByCategory).map(([category, articles]) => (
                 <CategoryList
                   key={category}
